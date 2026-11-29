@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>FacturX Guard - Guide des 10 Comptes Entreprises de Test</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 12mm 15mm;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #0f172a;
+      background-color: #ffffff;
+      line-height: 1.45;
+      font-size: 11pt;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #10b981;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+    .logo-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo-badge {
+      background: linear-scale(#10b981, #059669);
+      background-color: #10b981;
+      color: #ffffff;
+      font-weight: 900;
+      font-size: 14pt;
+      padding: 6px 12px;
+      border-radius: 8px;
+    }
+    .brand-name {
+      font-size: 18pt;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .brand-name span {
+      color: #10b981;
+      font-weight: 400;
+    }
+    .header-meta {
+      text-align: right;
+      font-size: 8.5pt;
+      color: #64748b;
+    }
+    .meta-badge {
+      display: inline-block;
+      background: #ecfdf5;
+      color: #047857;
+      font-weight: 700;
+      font-size: 8pt;
+      padding: 3px 8px;
+      border-radius: 12px;
+      border: 1px solid #a7f3d0;
+      margin-top: 4px;
+    }
+
+    .notice-card {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .notice-title {
+      font-size: 11pt;
+      font-weight: 700;
+      color: #34d399;
+      margin-bottom: 4px;
+    }
+    .notice-text {
+      font-size: 9pt;
+      color: #cbd5e1;
+    }
+    .password-badge {
+      background: #1e293b;
+      border: 1px dashed #34d399;
+      color: #34d399;
+      font-family: monospace;
+      font-size: 12pt;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    h2 {
+      font-size: 13pt;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 22px;
+      font-size: 8.5pt;
+    }
+    th {
+      background-color: #f1f5f9;
+      color: #334155;
+      font-weight: 700;
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 2px solid #cbd5e1;
+      text-transform: uppercase;
+      font-size: 7.5pt;
+    }
+    td {
+      padding: 8px 6px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: middle;
+    }
+    tr:nth-child(even) td {
+      background-color: #f8fafc;
+    }
+    .num-col {
+      font-weight: 800;
+      color: #0f172a;
+      text-align: center;
+      width: 20px;
+    }
+    .company-col {
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .company-sub {
+      font-size: 7pt;
+      color: #64748b;
+      font-weight: 400;
+    }
+    .email-col {
+      font-family: monospace;
+      font-size: 8pt;
+      color: #0369a1;
+    }
+
+    .badge-cabinet {
+      background: #ccfbf1;
+      color: #0f766e;
+      border: 1px solid #99f6e4;
+      font-weight: 700;
+      font-size: 7pt;
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .badge-pro {
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
+      font-weight: 700;
+      font-size: 7pt;
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .badge-free {
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      font-weight: 700;
+      font-size: 7pt;
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    /* Account Details Cards */
+    .page-break {
+      page-break-before: always;
+    }
+    .account-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .account-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #ffffff;
+      page-break-inside: avoid;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 6px;
+      border-bottom: 1px solid #f1f5f9;
+      padding-bottom: 4px;
+    }
+    .card-title {
+      font-size: 9.5pt;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .card-row {
+      font-size: 8pt;
+      margin-bottom: 3px;
+      display: flex;
+      gap: 4px;
+    }
+    .card-label {
+      color: #64748b;
+      min-width: 65px;
+    }
+    .card-val {
+      font-weight: 600;
+      color: #1e293b;
+    }
+    .card-test {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed #e2e8f0;
+      font-size: 7.5pt;
+      color: #047857;
+      background: #f0fdf4;
+      padding: 4px 6px;
+      border-radius: 4px;
+    }
+    .card-test strong {
+      color: #065f46;
+    }
+
+    .footer {
+      margin-top: 20px;
+      border-top: 1px solid #cbd5e1;
+      padding-top: 10px;
+      text-align: center;
+      font-size: 8pt;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="logo-box">
+      <div class="logo-badge">FX</div>
+      <div>
+        <div class="brand-name">FacturX <span>Guard</span></div>
+        <div style="font-size: 8pt; color: #64748b; font-weight: 600;">Plateforme B2B de Conformité Factur-X & Réforme 2026</div>
+      </div>
+    </div>
+    <div class="header-meta">
+      <div><strong>URL :</strong> https://facturx-guard.vercel.app</div>
+      <div><strong>Environnement :</strong> Production Active</div>
+      <div class="meta-badge">10 COMPTES SEED ACTIVÉS</div>
+    </div>
+  </div>
+
+  <!-- NOTICE BANNER -->
+  <div class="notice-card">
+    <div>
+      <div class="notice-title">🔑 Accès Rapide aux 10 Comptes</div>
+      <div class="notice-text">
+        Chaque compte est configuré avec ses propres données réelles, ses documents archivés et son forfait.<br>
+        Vous pouvez vous connecter directement sur : <strong>https://facturx-guard.vercel.app/auth/login</strong>
+      </div>
+    </div>
+    <div class="password-badge">
+      <div style="font-size: 7.5pt; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8; margin-bottom: 2px;">Mot de passe unique</div>
+      Facturx2026!
+    </div>
+  </div>
+
+  <!-- MAIN TABLE -->
+  <h2>📋 Tableau Récapitulatif des 10 Comptes</h2>
+  <table>
+    <thead>
+      <tr>
+        <th class="num-col">#</th>
+        <th>Entreprise & Secteur</th>
+        <th>Forfait Actif</th>
+        <th>Email de Connexion</th>
+        <th>Factures dans l'Espace</th>
+        <th>Scénario de Test Recommandé</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="num-col">1</td>
+        <td class="company-col">
+          Cabinet Dupont & Associés
+          <div class="company-sub">Expertise Comptable & CAC (SIREN 732829320)</div>
+        </td>
+        <td><span class="badge-cabinet">Cabinet Expert (249€)</span></td>
+        <td class="email-col">dupont@cabinet-expertise.fr</td>
+        <td>2 factures (5 760 € & 15 000 €)</td>
+        <td>Audit de lots massifs (Batch 50 factures)</td>
+      </tr>
+      <tr>
+        <td class="num-col">2</td>
+        <td class="company-col">
+          BioPharm Santé France
+          <div class="company-sub">Laboratoire Médical (SIREN 843234567)</div>
+        </td>
+        <td><span class="badge-pro">Pack PME Pro (99€)</span></td>
+        <td class="email-col">comptabilite@biopharm-france.com</td>
+        <td>1 facture (2 808,60 €)</td>
+        <td>Télécharger le XML certifié conforme</td>
+      </tr>
+      <tr>
+        <td class="num-col">3</td>
+        <td class="company-col">
+          NovaTech Cloud Solutions
+          <div class="company-sub">Éditeur SaaS & Cloud (SIREN 918273645)</div>
+        </td>
+        <td><span class="badge-pro">Pack PME Pro (99€)</span></td>
+        <td class="email-col">finance@novatech-cloud.io</td>
+        <td>2 factures (9 468 € & 18 240 €)</td>
+        <td>Générer & tester les Clés API B2B (cURL)</td>
+      </tr>
+      <tr>
+        <td class="num-col">4</td>
+        <td class="company-col">
+          Menuiserie Artisanale Dubois
+          <div class="company-sub">Artisanat & BTP (SIREN 512345678)</div>
+        </td>
+        <td><span class="badge-free">Découverte (Gratuit)</span></td>
+        <td class="email-col">contact@menuiserie-dubois.fr</td>
+        <td>1 facture (3 780 € - Score 90%)</td>
+        <td>Tester le paiement Stripe Checkout</td>
+      </tr>
+      <tr>
+        <td class="num-col">5</td>
+        <td class="company-col">
+          Groupe Logistique & Fret
+          <div class="company-sub">Transport Routier (SIREN 423876541)</div>
+        </td>
+        <td><span class="badge-cabinet">Cabinet Expert (249€)</span></td>
+        <td class="email-col">direction@logistique-fret-express.fr</td>
+        <td>2 factures (10 140 € & 4 704 €)</td>
+        <td>Suppression définitive (icône 🗑️) & réaudit</td>
+      </tr>
+      <tr>
+        <td class="num-col">6</td>
+        <td class="company-col">
+          BTP Construction Occitanie
+          <div class="company-sub">Travaux Publics & BTP (SIREN 398712345)</div>
+        </td>
+        <td><span class="badge-pro">Pack PME Pro (99€)</span></td>
+        <td class="email-col">facturation@btp-occitanie.fr</td>
+        <td>1 facture (58 200 €)</td>
+        <td>Auto-réparation d'erreurs TVA en 1 clic</td>
+      </tr>
+      <tr>
+        <td class="num-col">7</td>
+        <td class="company-col">
+          Restauration & Brasseries
+          <div class="company-sub">Hôtellerie / CHR (SIREN 801234567)</div>
+        </td>
+        <td><span class="badge-free">Découverte (Gratuit)</span></td>
+        <td class="email-col">gestion@brasseries-paris.fr</td>
+        <td>1 facture (2 184,48 €)</td>
+        <td>Limitation gratuite & passage au Pack Pro</td>
+      </tr>
+      <tr>
+        <td class="num-col">8</td>
+        <td class="company-col">
+          Agence Pulse Creative
+          <div class="company-sub">Marketing & UI/UX (SIREN 834567890)</div>
+        </td>
+        <td><span class="badge-free">Découverte (Gratuit)</span></td>
+        <td class="email-col">hello@pulse-creative.agency</td>
+        <td>1 facture (7 440 €)</td>
+        <td>Téléchargement XML puis suppression</td>
+      </tr>
+      <tr>
+        <td class="num-col">9</td>
+        <td class="company-col">
+          Société Agricole des Terroirs
+          <div class="company-sub">Coopérative Agricole (SIREN 775249567)</div>
+        </td>
+        <td><span class="badge-pro">Pack PME Pro (99€)</span></td>
+        <td class="email-col">compta@terroirs-agri.fr</td>
+        <td>1 facture (11 520 €)</td>
+        <td>Dépôt direct de fichier dans le dropzone</td>
+      </tr>
+      <tr>
+        <td class="num-col">10</td>
+        <td class="company-col">
+          Audit & Fiscalité Méditerranée
+          <div class="company-sub">Cabinet CAC & Conseil (SIREN 888777666)</div>
+        </td>
+        <td><span class="badge-cabinet">Cabinet Expert (249€)</span></td>
+        <td class="email-col">contact@audit-fiscalite-med.fr</td>
+        <td>2 factures (21 600 € & 9 000 €)</td>
+        <td>Portail Stripe Client & gestion multi-dossiers</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- PAGE BREAK FOR DETAILED PROFILES -->
+  <div class="page-break"></div>
+
+  <div class="header">
+    <div class="logo-box">
+      <div class="logo-badge">FX</div>
+      <div>
+        <div class="brand-name">FacturX <span>Guard</span></div>
+        <div style="font-size: 8pt; color: #64748b; font-weight: 600;">Détail des 10 Comptes & Procédures de Test</div>
+      </div>
+    </div>
+    <div class="header-meta">
+      <div>Mot de passe universel : <strong>Facturx2026!</strong></div>
+    </div>
+  </div>
+
+  <h2>🔍 Détail Profil par Profil & Actions Concrètes</h2>
+  <div class="account-grid">
+
+    <!-- Card 1 -->
+    <div class="account-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">1. Cabinet Dupont & Associés</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Expertise Comptable & CAC</div>
+        </div>
+        <span class="badge-cabinet">Cabinet Expert (249€)</span>
+      </div>
+      <div class="card-row"><span class="card-label">Email :</span><span class="card-val email-col">dupont@cabinet-expertise.fr</span></div>
+      <div class="card-row"><span class="card-label">Documents :</span><span class="card-val">FA-2026-DUPONT-01 (5 760 €) & DUPONT-02 (15 000 €)</span></div>
+      <div class="card-test">
+        <strong>🎯 Action de test :</strong> Ouvrez l'onglet <em>Audit par Lot (Batch)</em> et testez le dépôt simultané de plusieurs factures.
+      </div>
+    </div>
+
+    <!-- Card 2 -->
+    <div class="account-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">2. BioPharm Santé France</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Laboratoire & Santé</div>
+        </div>
+        <span class="badge-pro">Pack PME Pro (99€)</span>
+      </div>
+      <div class="card-row"><span class="card-label">Email :</span><span class="card-val email-col">comptabilite@biopharm-france.com</span></div>
+      <div class="card-row"><span class="card-label">Documents :</span><span class="card-val">FAC-BIOPHARM-4091.xml (2 808,60 €)</span></div>
+      <div class="card-test">
+        <strong>🎯 Action de test :</strong> Allez dans <em>Mes Factures Sauvegardées</em> et téléchargez le fichier XML certifié conforme.
+      </div>
+    </div>
+
+    <!-- Card 3 -->
+    <div class="account-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">3. NovaTech Cloud Solutions</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Startup Tech & SaaS B2B</div>
+        </div>
+        <span class="badge-pro">Pack PME Pro (99€)</span>
+      </div>
+      <div class="card-row"><span class="card-label">Email :</span><span class="card-val email-col">finance@novatech-cloud.io</span></div>
+      <div class="card-row"><span class="card-label">Documents :</span><span class="card-val">INV-2026-NOVATECH-88 (9 468 €) & 89 (18 240 €)</span></div>
+      <div class="card-test">
+        <strong>🎯 Action de test :</strong> Ouvrez l'onglet <em>Clés API B2B</em>, générez une clé et copiez l'exemple cURL pour tester l'API.
+      </div>
+    </div>
+
+    <!-- Card 4 -->
+    <div class="account-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">4. Menuiserie Artisanale Dubois</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Artisan & Travaux BTP</div>
+        </div>
+        <span class="badge-free">Découverte (Gratuit)</span>
+      </div>
+      <div class="card-row"><span class="card-label">Email :</span><span class="card-val email-col">contact@menuiserie-dubois.fr</span></div>
+      <div class="card-row"><span class="card-label">Documents :</span><span class="card-val">DEVIS-FA-DUBOIS-042.xml (3 780 € - Score 90%)</span></div>
+      <div class="card-test">
+        <strong>🎯 Action de test :</strong> Allez dans <em>Abonnement & Facturation</em> et cliquez sur <em>Passer au Pack PME Pro</em> pour tester Stripe.
+      </div>
+    </div>
+
+    <!-- Card 5 -->
+    <div class="account-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">5. Groupe Logistique & Fret</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Transport Multimodal</div>
+        </div>
+        <span class="badge-cabinet">Cabinet Expert (249€)</span>
+      </div>
+      <div class="card-row"><span class="card-label">Email :</span><span class="card-val email-col">direction@logistique-fret-express.fr</span></div>
+      <div class="card-row"><span class="card-label">Documents :</span><span class="card-val">FRET-EXP-88901 (10 140 €) & 88902 (4 704 €)</span></div>
+      <div class="card-test">
+        <strong>🎯 Action de test :</strong> Dans <em>Mes Factures Sauvegardées</em>, supprimez une facture via la corbeille rouge 🗑️.
+      </div>
+    </div>
+
+    <!-- Card 6 -->
+    <div class="account-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">6. BTP Construction Occitanie</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Gros Œuvre & Fondations</div>
+        </div>
+        <span class="badge-pro">Pack PME Pro (99€)</span>
+      </div>
+      <div class="card-row"><span class="card-label">Email :</span><span class="card-val email-col">facturation@btp-occitanie.fr</span></div>
+      <div class="card-row"><span class="card-label">Documents :</span><span class="card-val">BTP-CHANTIER-LOT3.xml (58 200 €)</span></div>
+      <div class="card-test">
+        <strong>🎯 Action de test :</strong> Cliquez sur <em>Tester avec une facture avec erreurs</em> puis <em>Auto-réparer en 1 clic</em>.
+      </div>
+    </div>
+
+    <!-- Card 7 -->
+    <div class="account-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">7. Restauration & Brasseries</div>
+          <div style="font-size: 7.5pt; color: #64748b;">CHR / Hôtellerie Paris</div>
+        </div>
+        <span class="badge-free">Découverte (Gratuit)</span>
+      </div>
+      <div class="card-row"><span class="card-label">Email :</span><span class="card-val email-col">gestion@brasseries-paris.fr</span></div>
+      <div class="card-row"><span class="card-label">Documents :</span><span class="card-val">FA-BRASSERIE-NOV26.xml (2 184,48 €)</span></div>
+      <div class="card-test">
+        <strong>🎯 Action de test :</strong> Testez l'audit unitaire gratuit et la notification d'encouragement au surclassement.
+      </div>
+    </div>
+
+    <!-- Card 8 -->
+    <div class="account-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">8. Agence Pulse Creative</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Design & Marketing Digital</div>
+        </div>
+        <span class="badge-free">Découverte (Gratuit)</span>
+      </div>
+      <div class="card-row"><span class="card-label">Email :</span><span class="card-val email-col">hello@pulse-creative.agency</span></div>
+      <div class="card-row"><span class="card-label">Documents :</span><span class="card-val">PULSE-2026-REFONTE.xml (7 440 €)</span></div>
+      <div class="card-test">
+        <strong>🎯 Action de test :</strong> Effectuez un audit, cliquez sur <em>Sauvegarder</em>, vérifiez sa présence puis supprimez-la.
+      </div>
+    </div>
+
+    <!-- Card 9 -->
+    <div class="account-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">9. Société Agricole des Terroirs</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Agroalimentaire & Coopérative</div>
+        </div>
+        <span class="badge-pro">Pack PME Pro (99€)</span>
+      </div>
+      <div class="card-row"><span class="card-label">Email :</span><span class="card-val email-col">compta@terroirs-agri.fr</span></div>
+      <div class="card-row"><span class="card-label">Documents :</span><span class="card-val">AGRI-LOT-BLE-094.xml (11 520 €)</span></div>
+      <div class="card-test">
+        <strong>🎯 Action de test :</strong> Glissez une facture PDF ou XML dans la zone de dépôt pour tester la réactivité.
+      </div>
+    </div>
+
+    <!-- Card 10 -->
+    <div class="account-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">10. Audit & Fiscalité Méditerranée</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Commissariat aux Comptes</div>
+        </div>
+        <span class="badge-cabinet">Cabinet Expert (249€)</span>
+      </div>
+      <div class="card-row"><span class="card-label">Email :</span><span class="card-val email-col">contact@audit-fiscalite-med.fr</span></div>
+      <div class="card-row"><span class="card-label">Documents :</span><span class="card-val">CAC-MED-2026-AUDIT (21 600 €) & CONSEIL (9 000 €)</span></div>
+      <div class="card-test">
+        <strong>🎯 Action de test :</strong> Cliquez sur <em>Gérer mon abonnement</em> pour tester l'accès au Portail Client Stripe.
+      </div>
+    </div>
+
+  </div>
+
+  <div class="footer">
+    FacturX Guard © 2026 — Plateforme B2B de Contrôle & Auto-Réparation Réglementaire EN 16931 / DGFiP.<br>
+    Document généré le 29 Novembre 2026 pour le test exhaustif des fonctionnalités.
+  </div>
+
+</body>
+</html>
