@@ -365,6 +365,22 @@ export default function DashboardPage() {
     }
   };
 
+  const handlePortal = async () => {
+    setBillingLoading('PORTAL');
+    setBillingError(null);
+    try {
+      const res = await fetch('/api/billing/portal', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erreur portail Stripe.');
+      if (data.url) {
+        window.location.href = data.url;
+      }
+    } catch (err: any) {
+      setBillingError('Le portail de facturation Stripe (reçus fiscaux, carte bancaire) s’activera automatiquement dès votre premier prélèvement Stripe.');
+      setBillingLoading(null);
+    }
+  };
+
   if (loadingUser || !user) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center space-y-4">
@@ -1048,11 +1064,40 @@ export default function DashboardPage() {
         {/* TAB 3: BILLING & SUBSCRIPTIONS */}
         {activeTab === 'billing' && (
           <div className="space-y-8">
-            <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl space-y-2">
-              <h3 className="text-lg font-bold text-white">Statut de votre abonnement</h3>
-              <p className="text-xs text-slate-400">
-                Forfait actif : <span className="font-bold text-emerald-400">{user?.plan}</span> • Facturation mensuelle sécurisée Stripe
-              </p>
+            <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="space-y-1">
+                <h3 className="text-lg font-bold text-white">Statut de votre abonnement</h3>
+                <p className="text-xs text-slate-400">
+                  Forfait actuel :{' '}
+                  <span className="font-bold text-emerald-400">
+                    {user?.plan === 'CABINET'
+                      ? 'Pack Cabinet Expert (249 € / mois)'
+                      : user?.plan === 'PRO'
+                      ? 'Pack PME Pro (99 € / mois)'
+                      : 'Compte Découverte (Gratuit)'}
+                  </span>{' '}
+                  • Facturation mensuelle sécurisée Stripe
+                </p>
+              </div>
+
+              {user?.plan !== 'FREE' ? (
+                <div className="flex items-center space-x-3">
+                  <span className="px-3 py-1 text-xs font-bold rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center space-x-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Abonnement Actif</span>
+                  </span>
+                  <button
+                    onClick={handlePortal}
+                    className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg text-xs font-semibold transition cursor-pointer"
+                  >
+                    Gérer sur Stripe Portal
+                  </button>
+                </div>
+              ) : (
+                <span className="px-3 py-1 text-xs font-bold rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+                  Version Gratuite
+                </span>
+              )}
             </div>
 
             {billingError && (
@@ -1064,11 +1109,29 @@ export default function DashboardPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Pro PME */}
-              <div className="p-6 rounded-2xl border border-slate-800 bg-slate-900/50 flex flex-col justify-between space-y-6">
+              <div
+                className={`p-6 rounded-2xl border flex flex-col justify-between space-y-6 ${
+                  user?.plan === 'PRO'
+                    ? 'border-emerald-500/50 bg-emerald-950/10 shadow-lg shadow-emerald-900/10'
+                    : 'border-slate-800 bg-slate-900/50'
+                }`}
+              >
                 <div className="space-y-3">
-                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                    PME & Entreprise
-                  </span>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                      PME & Entreprise
+                    </span>
+                    {user?.plan === 'PRO' && (
+                      <span className="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase">
+                        Votre forfait actuel
+                      </span>
+                    )}
+                    {user?.plan === 'CABINET' && (
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700 uppercase">
+                        Inclus dans Cabinet
+                      </span>
+                    )}
+                  </div>
                   <div className="text-3xl font-black text-white">
                     99 € <span className="text-sm font-normal text-slate-400">/ mois</span>
                   </div>
@@ -1090,28 +1153,55 @@ export default function DashboardPage() {
                     </li>
                   </ul>
                 </div>
-                <button
-                  onClick={() => handleCheckout('PRO')}
-                  disabled={!!billingLoading}
-                  className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer flex items-center justify-center space-x-2 disabled:opacity-50"
-                >
-                  {billingLoading === 'PRO' ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <CreditCard className="w-4 h-4" />
-                  )}
-                  <span>
-                    {billingLoading === 'PRO' ? 'Ouverture de Stripe Checkout...' : 'Payer 99 € / mois par Carte (Stripe)'}
-                  </span>
-                </button>
+
+                {user?.plan === 'PRO' ? (
+                  <div className="w-full py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-bold text-xs flex items-center justify-center space-x-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    <span>Forfait Actif</span>
+                  </div>
+                ) : user?.plan === 'CABINET' ? (
+                  <div className="w-full py-3 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 font-medium text-xs text-center">
+                    ✓ Inclus dans votre Pack Cabinet Expert
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => handleCheckout('PRO')}
+                    disabled={!!billingLoading}
+                    className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer flex items-center justify-center space-x-2 disabled:opacity-50"
+                  >
+                    {billingLoading === 'PRO' ? (
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <CreditCard className="w-4 h-4" />
+                    )}
+                    <span>
+                      {billingLoading === 'PRO'
+                        ? 'Ouverture de Stripe Checkout...'
+                        : 'Passer au Pack PME Pro (99 € / mois)'}
+                    </span>
+                  </button>
+                )}
               </div>
 
               {/* Cabinet Expert */}
-              <div className="p-6 rounded-2xl border border-slate-800 bg-slate-900/50 flex flex-col justify-between space-y-6">
+              <div
+                className={`p-6 rounded-2xl border flex flex-col justify-between space-y-6 ${
+                  user?.plan === 'CABINET'
+                    ? 'border-teal-500/50 bg-teal-950/10 shadow-lg shadow-teal-900/10'
+                    : 'border-slate-800 bg-slate-900/50'
+                }`}
+              >
                 <div className="space-y-3">
-                  <span className="text-xs font-bold uppercase tracking-wider text-teal-400">
-                    Cabinets Comptables & PDP
-                  </span>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-teal-400">
+                      Cabinets Comptables & PDP
+                    </span>
+                    {user?.plan === 'CABINET' && (
+                      <span className="px-2 py-0.5 rounded text-[10px] font-black bg-teal-500/20 text-teal-300 border border-teal-500/30 uppercase">
+                        Votre forfait actuel
+                      </span>
+                    )}
+                  </div>
                   <div className="text-3xl font-black text-white">
                     249 € <span className="text-sm font-normal text-slate-400">/ mois</span>
                   </div>
@@ -1133,20 +1223,32 @@ export default function DashboardPage() {
                     </li>
                   </ul>
                 </div>
-                <button
-                  onClick={() => handleCheckout('CABINET')}
-                  disabled={!!billingLoading}
-                  className="w-full py-3 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs transition cursor-pointer flex items-center justify-center space-x-2 disabled:opacity-50"
-                >
-                  {billingLoading === 'CABINET' ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <CreditCard className="w-4 h-4" />
-                  )}
-                  <span>
-                    {billingLoading === 'CABINET' ? 'Ouverture de Stripe Checkout...' : 'Payer 249 € / mois par Carte (Stripe)'}
-                  </span>
-                </button>
+
+                {user?.plan === 'CABINET' ? (
+                  <div className="w-full py-3 rounded-xl bg-teal-500/10 border border-teal-500/30 text-teal-300 font-bold text-xs flex items-center justify-center space-x-2">
+                    <CheckCircle2 className="w-4 h-4 text-teal-400" />
+                    <span>Forfait Actif (Cabinet Expert)</span>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => handleCheckout('CABINET')}
+                    disabled={!!billingLoading}
+                    className="w-full py-3 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs transition cursor-pointer flex items-center justify-center space-x-2 disabled:opacity-50"
+                  >
+                    {billingLoading === 'CABINET' ? (
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <CreditCard className="w-4 h-4" />
+                    )}
+                    <span>
+                      {billingLoading === 'CABINET'
+                        ? 'Ouverture de Stripe Checkout...'
+                        : user?.plan === 'PRO'
+                        ? 'Surclasser vers Cabinet Expert (249 € / mois)'
+                        : 'Passer au Pack Cabinet (249 € / mois)'}
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
