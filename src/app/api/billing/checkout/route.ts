@@ -17,7 +17,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Plan d’abonnement invalide.' }, { status: 400 });
     }
 
-    const appUrl = process.env.APP_URL || 'http://localhost:3000';
+    const host = req.headers.get('host');
+    const protocol = req.headers.get('x-forwarded-proto') || 'https';
+    const appUrl =
+      process.env.APP_URL ||
+      (host ? `${protocol}://${host}` : 'https://facturx-guard.vercel.app');
 
     // If Stripe is configured with a real live/test key, use Stripe Checkout
     if (stripe && process.env.STRIPE_SECRET_KEY && process.env.STRIPE_SECRET_KEY.startsWith('sk_')) {
@@ -35,7 +39,9 @@ export async function POST(req: NextRequest) {
 
       const session = await stripe.checkout.sessions.create({
         customer: customerId,
-        payment_method_types: ['card'],
+        payment_method_types: ['card', 'sepa_debit'],
+        billing_address_collection: 'required',
+        tax_id_collection: { enabled: true },
         line_items: [
           {
             price_data: {
