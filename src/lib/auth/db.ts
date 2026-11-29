@@ -37,12 +37,26 @@ export interface AuditRecord {
   createdAt: string;
 }
 
+export interface SavedInvoice {
+  id: string;
+  userId: string;
+  fileName: string;
+  fileType: string;
+  score: number;
+  complianceLevel: string;
+  grandTotal: number;
+  currency: string;
+  xmlContent?: string;
+  createdAt: string;
+}
+
 interface DatabaseSchema {
   users: Record<string, User>; // key: userId
   usersByEmail: Record<string, string>; // email -> userId
   apiKeys: Record<string, ApiKeyRecord>; // key: apiKeyId
   apiKeysByHash: Record<string, string>; // hash -> apiKeyId
   audits: AuditRecord[];
+  savedInvoices: Record<string, SavedInvoice>; // key: invoiceId
 }
 
 const isServerless = !!(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
@@ -75,6 +89,7 @@ function initDb(): DatabaseSchema {
     apiKeys: {},
     apiKeysByHash: {},
     audits: [],
+    savedInvoices: {},
   };
 
   try {
@@ -193,5 +208,29 @@ export const db = {
 
   getAuditsByUserId(userId: string): AuditRecord[] {
     return getDb().audits.filter((a) => a.userId === userId);
+  },
+
+  // Saved Invoices
+  saveInvoice(record: SavedInvoice): SavedInvoice {
+    if (!getDb().savedInvoices) getDb().savedInvoices = {};
+    getDb().savedInvoices[record.id] = record;
+    persistDb();
+    return record;
+  },
+
+  getSavedInvoicesByUserId(userId: string): SavedInvoice[] {
+    if (!getDb().savedInvoices) return [];
+    return Object.values(getDb().savedInvoices)
+      .filter((inv) => inv.userId === userId)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+
+  deleteSavedInvoice(invoiceId: string, userId: string): boolean {
+    if (!getDb().savedInvoices) return false;
+    const inv = getDb().savedInvoices[invoiceId];
+    if (!inv || inv.userId !== userId) return false;
+    delete getDb().savedInvoices[invoiceId];
+    persistDb();
+    return true;
   },
 };

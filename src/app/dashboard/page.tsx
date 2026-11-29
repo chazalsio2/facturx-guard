@@ -30,6 +30,9 @@ import {
   Clock,
   Sparkles,
   AlertCircle,
+  Bookmark,
+  FolderArchive,
+  Save,
 } from 'lucide-react';
 import { ValidationReport } from '@/lib/facturx/types';
 
@@ -51,11 +54,23 @@ interface ApiKeyItem {
   requestCount: number;
 }
 
+interface SavedInvoiceItem {
+  id: string;
+  fileName: string;
+  fileType: string;
+  score: number;
+  complianceLevel: string;
+  grandTotal: number;
+  currency: string;
+  xmlContent?: string;
+  createdAt: string;
+}
+
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
-  const [activeTab, setActiveTab] = useState<'audit' | 'batch' | 'keys' | 'billing'>('audit');
+  const [activeTab, setActiveTab] = useState<'audit' | 'saved' | 'batch' | 'keys' | 'billing'>('audit');
 
   // Audit state
   const [file, setFile] = useState<File | null>(null);
@@ -64,7 +79,13 @@ export default function DashboardPage() {
   const [auditError, setAuditError] = useState<string | null>(null);
   const [repairing, setRepairing] = useState(false);
   const [repairSuccess, setRepairSuccess] = useState<string | null>(null);
+  const [savingInvoice, setSavingInvoice] = useState(false);
+  const [savedSuccessMsg, setSavedSuccessMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Saved Invoices state
+  const [savedInvoices, setSavedInvoices] = useState<SavedInvoiceItem[]>([]);
+  const [savedLoading, setSavedLoading] = useState(false);
 
   // Batch state
   const [batchFiles, setBatchFiles] = useState<File[]>([]);
@@ -87,6 +108,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     fetchProfile();
+    fetchSavedInvoices();
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       if (params.get('upgraded') === 'true') {
@@ -111,6 +133,21 @@ export default function DashboardPage() {
       router.push('/auth/login');
     } finally {
       setLoadingUser(false);
+    }
+  };
+
+  const fetchSavedInvoices = async () => {
+    setSavedLoading(true);
+    try {
+      const res = await fetch('/api/invoices');
+      const data = await res.json();
+      if (res.ok && data.invoices) {
+        setSavedInvoices(data.invoices);
+      }
+    } catch (e) {
+      // ignore
+    } finally {
+      setSavedLoading(false);
     }
   };
 
@@ -141,6 +178,7 @@ export default function DashboardPage() {
     setAuditError(null);
     setReport(null);
     setRepairSuccess(null);
+    setSavedSuccessMsg(null);
     setFile(uploadedFile);
 
     const formData = new FormData();
@@ -163,6 +201,7 @@ export default function DashboardPage() {
     setAuditError(null);
     setReport(null);
     setRepairSuccess(null);
+    setSavedSuccessMsg(null);
 
     try {
       const resSample = await fetch(`/api/sample?type=${type}`);
@@ -212,6 +251,66 @@ export default function DashboardPage() {
     } finally {
       setRepairing(false);
     }
+  };
+
+  // --- Save / Delete Invoice Handlers ---
+  const handleSaveCurrentInvoice = async () => {
+    if (!report?.invoiceData) return;
+    setSavingInvoice(true);
+    setSavedSuccessMsg(null);
+
+    try {
+      const res = await fetch('/api/invoices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fileName: report.fileName,
+          fileType: report.fileType,
+          score: report.score,
+          complianceLevel: report.complianceLevel,
+          grandTotal: report.invoiceData.totals.grandTotal,
+          currency: report.invoiceData.currency,
+          xmlContent: report.invoiceData.rawXml,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erreur lors de la sauvegarde.');
+
+      setSavedSuccessMsg('Facture sauvegardée avec succès dans votre espace !');
+      fetchSavedInvoices();
+    } catch (err: any) {
+      alert(err.message || 'Erreur lors de la sauvegarde');
+    } finally {
+      setSavingInvoice(false);
+    }
+  };
+
+  const handleDeleteSavedInvoice = async (invoiceId: string) => {
+    if (!confirm('Supprimer définitivement cette facture de votre espace ?')) return;
+
+    try {
+      const res = await fetch(`/api/invoices?id=${invoiceId}`, { method: 'DELETE' });
+      if (res.ok) {
+        setSavedInvoices((prev) => prev.filter((inv) => inv.id !== invoiceId));
+      }
+    } catch (e) {
+      // ignore
+    }
+  };
+
+  const handleDownloadSavedInvoice = (inv: SavedInvoiceItem) => {
+    if (!inv.xmlContent) {
+      alert('Contenu XML non disponible pour le téléchargement.');
+      return;
+    }
+    const blob = new Blob([inv.xmlContent], { type: 'application/xml' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = inv.fileName.endsWith('.xml') ? inv.fileName : `${inv.fileName}.xml`;
+    a.click();
+    window.URL.revokeObjectURL(url);
   };
 
   // --- API Key Handlers ---
@@ -344,12 +443,12 @@ export default function DashboardPage() {
 
           <div className="p-4 bg-slate-900/60 border border-slate-800 rounded-2xl flex items-center justify-between">
             <div className="space-y-1">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Taux de Conformité</span>
-              <div className="text-2xl font-black text-emerald-400">100 %</div>
-              <p className="text-[11px] text-slate-400">Standard européen EN 16931</p>
+              <span className="text-xs text-slate-400 uppercase font-semibold">Factures Sauvegardées</span>
+              <div className="text-2xl font-black text-emerald-400">{savedInvoices.length}</div>
+              <p className="text-[11px] text-slate-400">Stockage sécurisé</p>
             </div>
             <div className="p-3 bg-slate-800/80 rounded-xl text-teal-400">
-              <TrendingUp className="w-6 h-6" />
+              <FolderArchive className="w-6 h-6" />
             </div>
           </div>
 
@@ -390,6 +489,17 @@ export default function DashboardPage() {
           >
             <ShieldCheck className="w-4 h-4" />
             <span>Audit & Auto-Réparation</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('saved')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 cursor-pointer flex-shrink-0 ${
+              activeTab === 'saved'
+                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-900'
+            }`}
+          >
+            <Bookmark className="w-4 h-4" />
+            <span>Mes Factures Sauvegardées ({savedInvoices.length})</span>
           </button>
           <button
             onClick={() => setActiveTab('batch')}
@@ -508,6 +618,13 @@ export default function DashboardPage() {
               </div>
             )}
 
+            {savedSuccessMsg && (
+              <div className="p-4 bg-teal-950/40 border border-teal-800/60 rounded-xl flex items-start space-x-3 text-teal-200">
+                <Bookmark className="w-5 h-5 text-teal-400 flex-shrink-0 mt-0.5" />
+                <p className="text-xs">{savedSuccessMsg}</p>
+              </div>
+            )}
+
             {report && (
               <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 space-y-6">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
@@ -553,27 +670,38 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {report.stats.autoFixableCount > 0 && (
-                  <div className="p-4 bg-emerald-950/40 border border-emerald-500/30 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                    <div className="space-y-0.5">
-                      <p className="text-xs font-bold text-emerald-300 flex items-center space-x-1.5">
-                        <Wrench className="w-4 h-4" />
-                        <span>{report.stats.autoFixableCount} anomalie(s) réparable(s) automatiquement</span>
-                      </p>
-                      <p className="text-[11px] text-slate-400">
-                        Rééquilibrage des totaux HT/TVA/TTC et recalcul de la clé TVA modulo 97 en 1 clic.
-                      </p>
-                    </div>
+                {/* Save & Auto-repair Action Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-slate-950/70 border border-slate-800 rounded-xl">
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={handleSaveCurrentInvoice}
+                      disabled={savingInvoice}
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      {savingInvoice ? (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Save className="w-3.5 h-3.5 text-teal-400" />
+                      )}
+                      <span>Sauvegarder dans mon espace</span>
+                    </button>
+                  </div>
+
+                  {report.stats.autoFixableCount > 0 && (
                     <button
                       onClick={handleAutoRepair}
                       disabled={repairing}
-                      className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-md transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 flex-shrink-0"
+                      className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-md transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 flex-shrink-0"
                     >
-                      {repairing ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-                      <span>{repairing ? 'Correction...' : 'Auto-Réparer & Télécharger'}</span>
+                      {repairing ? (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Wrench className="w-3.5 h-3.5" />
+                      )}
+                      <span>Auto-Réparer & Télécharger XML</span>
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
 
                 <div className="space-y-2">
                   <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
@@ -614,6 +742,99 @@ export default function DashboardPage() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* TAB SAVED INVOICES */}
+        {activeTab === 'saved' && (
+          <div className="space-y-6">
+            <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-lg font-bold text-white">Vos factures archivées & conformes</h3>
+                  <p className="text-xs text-slate-400">
+                    Stockage sécurisé conforme RGPD. Vous pouvez télécharger ou supprimer vos factures à tout moment.
+                  </p>
+                </div>
+                <button
+                  onClick={fetchSavedInvoices}
+                  className="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-slate-400 hover:text-white transition"
+                  title="Actualiser"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                </button>
+              </div>
+
+              {savedLoading ? (
+                <div className="p-8 text-center text-xs text-slate-400 flex items-center justify-center space-x-2">
+                  <RefreshCw className="w-4 h-4 animate-spin text-emerald-400" />
+                  <span>Chargement de vos archives...</span>
+                </div>
+              ) : savedInvoices.length === 0 ? (
+                <div className="p-10 border border-slate-800/80 rounded-xl text-center space-y-3 bg-slate-950/40">
+                  <Bookmark className="w-10 h-10 text-slate-600 mx-auto" />
+                  <p className="text-sm font-semibold text-slate-300">Aucune facture sauvegardée pour l'instant</p>
+                  <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                    Après avoir audité ou auto-réparé une facture dans l'onglet « Audit », cliquez sur « Sauvegarder dans mon espace » pour la conserver ici.
+                  </p>
+                  <button
+                    onClick={() => setActiveTab('audit')}
+                    className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs rounded-xl transition cursor-pointer"
+                  >
+                    Lancer un audit
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {savedInvoices.map((inv) => (
+                    <div
+                      key={inv.id}
+                      className="p-4 bg-slate-950 border border-slate-800 hover:border-slate-700 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs transition"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center space-x-2">
+                          <span className="font-bold text-white text-sm">{inv.fileName}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                              inv.score >= 90
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : 'bg-amber-500/20 text-amber-300'
+                            }`}
+                          >
+                            Score : {inv.score}/100
+                          </span>
+                        </div>
+                        <div className="flex items-center space-x-3 text-slate-400 text-[11px]">
+                          <span>Format : {inv.fileType}</span>
+                          <span>• Montant : {inv.grandTotal.toFixed(2)} {inv.currency} TTC</span>
+                          <span>• Enregistrée le : {new Date(inv.createdAt).toLocaleString('fr-FR')}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center space-x-2 flex-shrink-0">
+                        {inv.xmlContent && (
+                          <button
+                            onClick={() => handleDownloadSavedInvoice(inv)}
+                            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 font-semibold rounded-lg flex items-center space-x-1.5 transition cursor-pointer"
+                            title="Télécharger le fichier conforme"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>Télécharger</span>
+                          </button>
+                        )}
+                        <button
+                          onClick={() => handleDeleteSavedInvoice(inv.id)}
+                          className="p-2 bg-slate-900 hover:bg-rose-950 text-slate-500 hover:text-rose-400 border border-slate-800 hover:border-rose-900/40 rounded-lg transition cursor-pointer"
+                          title="Supprimer définitivement"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
