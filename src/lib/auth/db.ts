@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
+import { SEED_USERS, SEED_INVOICES } from './seedData';
 
 export interface User {
   id: string;
@@ -65,6 +66,30 @@ const DB_DIR = isServerless
   : path.join(process.cwd(), '.data');
 const DB_FILE = path.join(DB_DIR, 'db.json');
 
+function seedDefaults(schema: DatabaseSchema): DatabaseSchema {
+  if (!schema.users) schema.users = {};
+  if (!schema.usersByEmail) schema.usersByEmail = {};
+  if (!schema.savedInvoices) schema.savedInvoices = {};
+  if (!schema.audits) schema.audits = [];
+  if (!schema.apiKeys) schema.apiKeys = {};
+  if (!schema.apiKeysByHash) schema.apiKeysByHash = {};
+
+  for (const u of SEED_USERS) {
+    if (!schema.users[u.id]) {
+      schema.users[u.id] = u;
+      schema.usersByEmail[u.email.toLowerCase().trim()] = u.id;
+    }
+  }
+
+  for (const inv of SEED_INVOICES) {
+    if (!schema.savedInvoices[inv.id]) {
+      schema.savedInvoices[inv.id] = inv;
+    }
+  }
+
+  return schema;
+}
+
 function initDb(): DatabaseSchema {
   try {
     if (!fs.existsSync(DB_DIR)) {
@@ -74,7 +99,8 @@ function initDb(): DatabaseSchema {
     if (fs.existsSync(DB_FILE)) {
       try {
         const content = fs.readFileSync(DB_FILE, 'utf-8');
-        return JSON.parse(content);
+        const parsed = JSON.parse(content);
+        return seedDefaults(parsed);
       } catch (e) {
         // Re-init if corrupt
       }
@@ -83,14 +109,14 @@ function initDb(): DatabaseSchema {
     console.warn('Filesystem access warning:', err);
   }
 
-  const initialDb: DatabaseSchema = {
+  const initialDb: DatabaseSchema = seedDefaults({
     users: {},
     usersByEmail: {},
     apiKeys: {},
     apiKeysByHash: {},
     audits: [],
     savedInvoices: {},
-  };
+  });
 
   try {
     fs.writeFileSync(DB_FILE, JSON.stringify(initialDb, null, 2), 'utf-8');
