@@ -279,9 +279,12 @@ export default function DashboardPage() {
 
       const res = await fetch('/api/batch', { method: 'POST', body: formData });
       const data = await res.json();
+      if (!res.ok || !data.results) {
+        throw new Error(data.error || 'Erreur lors du traitement par lot.');
+      }
       setBatchResults(data);
     } catch (err: any) {
-      alert('Erreur lors du chargement du lot de démonstration.');
+      alert(err.message || 'Erreur lors du chargement du lot de démonstration.');
     } finally {
       setBatchLoading(false);
     }
@@ -861,9 +864,9 @@ export default function DashboardPage() {
                           </span>
                         </div>
                         <div className="flex items-center space-x-3 text-slate-400 text-[11px]">
-                          <span>Format : {inv.fileType}</span>
-                          <span>• Montant : {inv.grandTotal.toFixed(2)} {inv.currency} TTC</span>
-                          <span>• Enregistrée le : {new Date(inv.createdAt).toLocaleString('fr-FR')}</span>
+                          <span>Format : {inv.fileType || 'XML'}</span>
+                          <span>• Montant : {(inv.grandTotal ?? 0).toFixed(2)} {inv.currency || 'EUR'} TTC</span>
+                          <span>• Enregistrée le : {inv.createdAt ? new Date(inv.createdAt).toLocaleString('fr-FR') : 'Date inconnue'}</span>
                         </div>
                       </div>
 
@@ -952,7 +955,13 @@ export default function DashboardPage() {
                     try {
                       const res = await fetch('/api/batch', { method: 'POST', body: formData });
                       const data = await res.json();
-                      setBatchResults(data);
+                      if (res.ok && data.results) {
+                        setBatchResults(data);
+                      } else {
+                        alert(data.error || 'Erreur lors de l’audit par lot.');
+                      }
+                    } catch (err: any) {
+                      alert(err.message || 'Erreur de connexion.');
                     } finally {
                       setBatchLoading(false);
                     }
@@ -983,7 +992,7 @@ export default function DashboardPage() {
               </div>
             )}
 
-            {batchResults && (
+            {batchResults && Array.isArray(batchResults.results) && (
               <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 space-y-6">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-4">
                   <div>
