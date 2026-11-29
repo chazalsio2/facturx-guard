@@ -68,8 +68,8 @@ export function repairInvoiceData(invoice: InvoiceData): {
  * Generate standard compliant Factur-X CrossIndustryInvoice XML (EN 16931 profile)
  */
 export function generateFacturXXml(invoice: InvoiceData): string {
-  const issueDateCompact = invoice.issueDate.replace(/-/g, '');
-  const dueDateCompact = invoice.dueDate ? invoice.dueDate.replace(/-/g, '') : '';
+  const issueDateCompact = String(invoice.issueDate || '').replace(/-/g, '');
+  const dueDateCompact = invoice.dueDate ? String(invoice.dueDate).replace(/-/g, '') : '';
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rsm:CrossIndustryInvoice
@@ -197,8 +197,8 @@ export async function attachXmlToPdf(pdfBuffer: Buffer, xmlString: string): Prom
   return Buffer.from(pdfBytes);
 }
 
-function escapeXml(str: string): string {
-  return str
+function escapeXml(str: any): string {
+  return String(str ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
