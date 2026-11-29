@@ -53,8 +53,7 @@ export default function LoginPage() {
         throw new Error(data.error || 'Erreur lors de la connexion.');
       }
 
-      router.push('/dashboard');
-      router.refresh();
+      window.location.href = '/dashboard';
     } catch (err: any) {
       setError(err.message || 'Impossible de se connecter.');
     } finally {
@@ -78,8 +77,7 @@ export default function LoginPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Erreur Google Workspace.');
 
-      router.push('/dashboard');
-      router.refresh();
+      window.location.href = '/dashboard';
     } catch (err: any) {
       alert(err.message || 'Erreur de connexion');
     } finally {

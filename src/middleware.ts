@@ -1,10 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const SESSION_COOKIE_NAME = 'facturx_session';
+const SESSION_COOKIE_NAMES = ['fx_session', 'facturx_session'];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  const sessionCookie = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+  
+  // Retrieve session cookie from either known name
+  let sessionCookie: string | undefined;
+  for (const name of SESSION_COOKIE_NAMES) {
+    const val = req.cookies.get(name)?.value;
+    if (val) {
+      sessionCookie = val;
+      break;
+    }
+  }
 
   // Protected routes: /dashboard, /dashboard/*
   if (pathname.startsWith('/dashboard')) {
@@ -15,12 +24,13 @@ export function middleware(req: NextRequest) {
       return NextResponse.redirect(loginUrl);
     }
 
-    // Quick structural check: must have 2 base64url segments
     const parts = sessionCookie.split('.');
     if (parts.length !== 2) {
       const loginUrl = new URL('/auth/login', req.url);
       const res = NextResponse.redirect(loginUrl);
-      res.cookies.delete(SESSION_COOKIE_NAME);
+      for (const name of SESSION_COOKIE_NAMES) {
+        res.cookies.delete(name);
+      }
       return res;
     }
 
@@ -33,13 +43,17 @@ export function middleware(req: NextRequest) {
       if (payload.exp && payload.exp < now) {
         const loginUrl = new URL('/auth/login', req.url);
         const res = NextResponse.redirect(loginUrl);
-        res.cookies.delete(SESSION_COOKIE_NAME);
+        for (const name of SESSION_COOKIE_NAMES) {
+          res.cookies.delete(name);
+        }
         return res;
       }
     } catch (e) {
       const loginUrl = new URL('/auth/login', req.url);
       const res = NextResponse.redirect(loginUrl);
-      res.cookies.delete(SESSION_COOKIE_NAME);
+      for (const name of SESSION_COOKIE_NAMES) {
+        res.cookies.delete(name);
+      }
       return res;
     }
 
