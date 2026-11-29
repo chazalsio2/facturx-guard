@@ -625,6 +625,92 @@ export default function HomePage() {
             </div>
           </div>
 
+          {/* Detailed Feature Comparison Table */}
+          <div className="mt-12 bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
+            <div className="p-6 border-b border-slate-800 bg-slate-900/80">
+              <h3 className="text-xl font-bold text-white text-center sm:text-left">
+                Tableau Comparatif Détaillé des Fonctionnalités
+              </h3>
+              <p className="text-xs text-slate-400 text-center sm:text-left mt-1">
+                Choisissez le niveau d'automatisation adapté à votre volume de facturation et à vos obligations réglementaires 2026.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-800 bg-slate-950/70 text-slate-400">
+                    <th className="py-4 px-6 font-semibold">Fonctionnalité</th>
+                    <th className="py-4 px-4 font-semibold text-center w-40">Freemium (0 €)</th>
+                    <th className="py-4 px-4 font-semibold text-center w-48 text-emerald-400">PME Pro (99 €/m)</th>
+                    <th className="py-4 px-4 font-semibold text-center w-56 text-teal-400">Cabinet Expert (249 €/m)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/60 text-slate-300">
+                  <tr className="hover:bg-slate-850/30">
+                    <td className="py-3 px-6 font-medium text-white">Audits de conformité EN 16931 & DGFiP</td>
+                    <td className="py-3 px-4 text-center">10 / mois</td>
+                    <td className="py-3 px-4 text-center font-bold text-emerald-400">Illimité</td>
+                    <td className="py-3 px-4 text-center font-bold text-teal-400">Illimité</td>
+                  </tr>
+                  <tr className="hover:bg-slate-850/30">
+                    <td className="py-3 px-6 font-medium text-white">Contrôle clé de TVA FR (Modulo 97) & Luhn SIREN</td>
+                    <td className="py-3 px-4 text-center text-emerald-400 font-bold">✓</td>
+                    <td className="py-3 px-4 text-center text-emerald-400 font-bold">✓</td>
+                    <td className="py-3 px-4 text-center text-teal-400 font-bold">✓</td>
+                  </tr>
+                  <tr className="hover:bg-slate-850/30">
+                    <td className="py-3 px-6 font-medium text-white">Moteur d'Auto-Réparation en 1 clic</td>
+                    <td className="py-3 px-4 text-center text-slate-500">Aperçu seul</td>
+                    <td className="py-3 px-4 text-center text-emerald-400 font-bold">✓ Illimité</td>
+                    <td className="py-3 px-4 text-center text-teal-400 font-bold">✓ Illimité</td>
+                  </tr>
+                  <tr className="hover:bg-slate-850/30">
+                    <td className="py-3 px-6 font-medium text-white">Génération automatique PDF/A-3 certifié</td>
+                    <td className="py-3 px-4 text-center text-slate-500">✗</td>
+                    <td className="py-3 px-4 text-center text-emerald-400 font-bold">✓</td>
+                    <td className="py-3 px-4 text-center text-teal-400 font-bold">✓</td>
+                  </tr>
+                  <tr className="hover:bg-slate-850/30">
+                    <td className="py-3 px-6 font-medium text-white">Traitement par Lots Massifs (Batch 50 factures)</td>
+                    <td className="py-3 px-4 text-center text-slate-500">✗</td>
+                    <td className="py-3 px-4 text-center text-slate-500">✗</td>
+                    <td className="py-3 px-4 text-center text-teal-400 font-bold">✓ Illimité</td>
+                  </tr>
+                  <tr className="hover:bg-slate-850/30">
+                    <td className="py-3 px-6 font-medium text-white">Clés d'API B2B & Webhooks (Pennylane, Sage)</td>
+                    <td className="py-3 px-4 text-center text-slate-500">✗</td>
+                    <td className="py-3 px-4 text-center text-emerald-400 font-bold">✓ 100 req/min</td>
+                    <td className="py-3 px-4 text-center text-teal-400 font-bold">✓ Cadence Dédiée</td>
+                  </tr>
+                  <tr className="hover:bg-slate-850/30">
+                    <td className="py-3 px-6 font-medium text-white">Export Grand Livre & Synthèse de lot (.CSV)</td>
+                    <td className="py-3 px-4 text-center text-slate-500">✗</td>
+                    <td className="py-3 px-4 text-center text-emerald-400 font-bold">✓</td>
+                    <td className="py-3 px-4 text-center text-teal-400 font-bold">✓</td>
+                  </tr>
+                  <tr className="hover:bg-slate-850/30">
+                    <td className="py-3 px-6 font-medium text-white">Annuaire Peppol & Connecteur Chorus Pro</td>
+                    <td className="py-3 px-4 text-center text-slate-500">✗</td>
+                    <td className="py-3 px-4 text-center text-emerald-400 font-bold">✓</td>
+                    <td className="py-3 px-4 text-center text-teal-400 font-bold">✓</td>
+                  </tr>
+                  <tr className="hover:bg-slate-850/30">
+                    <td className="py-3 px-6 font-medium text-white">Coffre-fort d'archivage RGPD multi-dossiers</td>
+                    <td className="py-3 px-4 text-center text-slate-500">1 facture</td>
+                    <td className="py-3 px-4 text-center">100 factures</td>
+                    <td className="py-3 px-4 text-center text-teal-400 font-bold">Illimité</td>
+                  </tr>
+                  <tr className="hover:bg-slate-850/30">
+                    <td className="py-3 px-6 font-medium text-white">Support & SLA de disponibilité</td>
+                    <td className="py-3 px-4 text-center text-slate-500">Standard</td>
+                    <td className="py-3 px-4 text-center">Support Prioritaire 4h</td>
+                    <td className="py-3 px-4 text-center text-teal-400 font-bold">Dédié 24/7 (SLA 99.9%)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           <div className="text-center">
             <span className="text-xs text-slate-500">
               Modèle économique : 40 cabinets @ 250 €/mois = 10 000 € MRR (120 000 € ARR).

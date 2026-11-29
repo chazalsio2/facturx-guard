@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { extractXmlFromPdf, parseFacturXXml } from '@/lib/facturx/parser';
 import { validateInvoice } from '@/lib/facturx/validator';
 import { validateFileHeader } from '@/lib/security/sanitize';
+import { getCurrentUserFromRequest } from '@/lib/auth/session';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -55,6 +56,22 @@ export async function POST(req: NextRequest) {
 
     // 3. Validate against European EN16931 & French DGFiP 2026 rules
     const report = validateInvoice(invoiceData, file.name, fileType);
+
+    // Asynchronously notify user if errors were detected and user is authenticated
+    try {
+      const user = getCurrentUserFromRequest(req);
+      if (user && report.stats?.errorsCount > 0) {
+        import('@/lib/email/service').then(({ sendEmail, getAuditAlertEmailHtml }) => {
+          sendEmail({
+            to: user.email,
+            subject: `⚠️ Alerte Factur-X : Anomalies détectées sur ${file.name}`,
+            html: getAuditAlertEmailHtml(user.companyName, file.name, report.score, report.stats.errorsCount),
+          }).catch(() => {});
+        });
+      }
+    } catch (e) {
+      // Non-blocking notification
+    }
 
     return NextResponse.json(report, { status: 200 });
   } catch (err: any) {

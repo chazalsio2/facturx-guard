@@ -1,5 +1,6 @@
 import { InvoiceData, ValidationIssue, ValidationReport } from './types';
 import { validateFrenchVat, validateSiren, validateSiret } from './validators/luhn';
+import { validateChorusProRequirements } from './validators/connectors';
 
 export function validateInvoice(
   invoice: InvoiceData,
@@ -225,6 +226,25 @@ export function validateInvoice(
       message: 'Le profil BASIC_WL (Without Lines) ne doit théoriquement pas comporter de détails de lignes.',
       autoFixable: false,
     });
+  }
+
+  // 6. Chorus Pro (B2G) advisory checks if public buyer is suspected
+  const buyerNameLower = (invoice.buyer.name || '').toLowerCase();
+  const isLikelyPublicBuyer =
+    buyerNameLower.includes('mairie') ||
+    buyerNameLower.includes('commune') ||
+    buyerNameLower.includes('ministere') ||
+    buyerNameLower.includes('hopital') ||
+    buyerNameLower.includes('universite') ||
+    buyerNameLower.includes('prefecture') ||
+    buyerNameLower.includes('departement') ||
+    buyerNameLower.includes('region') ||
+    buyerNameLower.includes('chru') ||
+    buyerNameLower.includes('cpam');
+
+  if (isLikelyPublicBuyer) {
+    const chorusIssues = validateChorusProRequirements(invoice);
+    issues.push(...chorusIssues);
   }
 
   // Statistics & Score calculation

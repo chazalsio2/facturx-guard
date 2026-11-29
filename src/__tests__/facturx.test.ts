@@ -4,6 +4,7 @@ import { validateFileHeader, sanitizeXmlString } from '../lib/security/sanitize'
 import { parseFacturXXml } from '../lib/facturx/parser';
 import { validateInvoice } from '../lib/facturx/validator';
 import { repairInvoiceData } from '../lib/facturx/repair';
+import { validatePeppolParticipant, validateChorusProRequirements } from '../lib/facturx/validators/connectors';
 
 describe('SIREN, SIRET and French VAT Validators', () => {
   it('validates correct SIREN via Luhn algorithm', () => {
@@ -180,5 +181,26 @@ describe('Factur-X Parsing, Validation & Auto-Repair', () => {
     const reportRepaired = validateInvoice(repaired, 'repaired.xml', 'XML');
     expect(reportRepaired.isValid).toBe(true);
     expect(reportRepaired.complianceLevel).toBe('TOTALEMENT_CONFORME');
+  });
+
+  it('validates Peppol participant scheme and directory formatting', () => {
+    // Valid French SIREN in Peppol
+    const validPeppol = validatePeppolParticipant('0009:732829320');
+    expect(validPeppol.valid).toBe(true);
+    expect(validPeppol.peppolId).toBe('iso6523-actorid-upis::0009:732829320');
+    expect(validPeppol.directoryUrl).toContain('directory.peppol.eu');
+
+    // Invalid SIREN in Peppol
+    const invalidPeppol = validatePeppolParticipant('0009:123456789');
+    expect(invalidPeppol.valid).toBe(false);
+
+    // Chorus Pro validation on public sector invoice missing SIRET
+    const publicInvoice: any = {
+      buyer: { name: 'Mairie de Toulouse', country: 'FR' },
+      lines: [],
+      totals: {},
+    };
+    const chorusIssues = validateChorusProRequirements(publicInvoice);
+    expect(chorusIssues.some((i: any) => i.id === 'CHORUS_PRO_MISSING_SIRET')).toBe(true);
   });
 });

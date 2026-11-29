@@ -84,6 +84,19 @@ export default function DashboardPage() {
   const [repairSuccess, setRepairSuccess] = useState<string | null>(null);
   const [savingInvoice, setSavingInvoice] = useState(false);
   const [savedSuccessMsg, setSavedSuccessMsg] = useState<string | null>(null);
+  const [showManualCorrection, setShowManualCorrection] = useState(false);
+  const [correctionForm, setCorrectionForm] = useState({
+    invoiceNumber: '',
+    sellerName: '',
+    sellerSiren: '',
+    sellerVat: '',
+    buyerName: '',
+    buyerSiren: '',
+    buyerSiret: '',
+    totalHt: 0,
+    totalTva: 0,
+    totalTtc: 0,
+  });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Saved Invoices state
@@ -194,6 +207,20 @@ export default function DashboardPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Erreur lors de l’audit.');
       setReport(data);
+      if (data.invoiceData) {
+        setCorrectionForm({
+          invoiceNumber: data.invoiceData.invoiceNumber || '',
+          sellerName: data.invoiceData.seller?.name || '',
+          sellerSiren: data.invoiceData.seller?.siren || '',
+          sellerVat: data.invoiceData.seller?.vatNumber || '',
+          buyerName: data.invoiceData.buyer?.name || '',
+          buyerSiren: data.invoiceData.buyer?.siren || '',
+          buyerSiret: data.invoiceData.buyer?.siret || '',
+          totalHt: data.invoiceData.totals?.lineTotalNet ?? 0,
+          totalTva: data.invoiceData.totals?.taxTotal ?? 0,
+          totalTtc: data.invoiceData.totals?.grandTotal ?? 0,
+        });
+      }
     } catch (err: any) {
       setAuditError(err.message || 'Impossible d’analyser le document.');
     } finally {
@@ -353,6 +380,57 @@ export default function DashboardPage() {
     a.download = inv.fileName.endsWith('.xml') ? inv.fileName : `${inv.fileName}.xml`;
     a.click();
     window.URL.revokeObjectURL(url);
+  };
+
+  const handleRepairSavedInvoice = async (inv: SavedInvoiceItem) => {
+    if (!inv.xmlContent) {
+      alert('Contenu XML non disponible pour la correction.');
+      return;
+    }
+    setActiveTab('audit');
+    const sampleFile = new File([inv.xmlContent], inv.fileName, { type: 'application/xml' });
+    await handleFileUpload(sampleFile);
+  };
+
+  const handleApplyManualCorrection = async () => {
+    if (!report?.invoiceData) return;
+    setRepairing(true);
+    try {
+      const updatedData = JSON.parse(JSON.stringify(report.invoiceData));
+      updatedData.invoiceNumber = correctionForm.invoiceNumber;
+      updatedData.seller.name = correctionForm.sellerName;
+      updatedData.seller.siren = correctionForm.sellerSiren;
+      updatedData.seller.vatNumber = correctionForm.sellerVat;
+      updatedData.buyer.name = correctionForm.buyerName;
+      updatedData.buyer.siren = correctionForm.buyerSiren;
+      if (correctionForm.buyerSiret) updatedData.buyer.siret = correctionForm.buyerSiret;
+
+      updatedData.totals.lineTotalNet = +correctionForm.totalHt;
+      updatedData.totals.taxBasisTotal = +correctionForm.totalHt;
+      updatedData.totals.taxTotal = +correctionForm.totalTva;
+      updatedData.totals.grandTotal = +correctionForm.totalTtc;
+      updatedData.totals.duePayableAmount = +correctionForm.totalTtc;
+
+      const res = await fetch('/api/repair', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invoiceData: updatedData }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erreur lors de la correction.');
+
+      const blob = new Blob([data.xml], { type: 'application/xml' });
+      const correctedFile = new File([blob], `corrige-${report.fileName.replace(/\.pdf$/i, '.xml')}`, {
+        type: 'application/xml',
+      });
+      await handleFileUpload(correctedFile);
+      setRepairSuccess('Facture corrigée et réévaluée avec succès ! Score mis à jour.');
+      setShowManualCorrection(false);
+    } catch (err: any) {
+      alert(err.message || 'Erreur lors de la correction');
+    } finally {
+      setRepairing(false);
+    }
   };
 
   const filteredSavedInvoices = savedInvoices.filter((inv) => {
@@ -564,17 +642,6 @@ export default function DashboardPage() {
                 ? 'Pack PME Pro'
                 : 'Compte Découverte'}
             </span>
-
-            <a
-              href="/Guide_Comptes_Test_FacturX_Guard.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[11px] font-semibold text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 px-2.5 py-1 rounded-lg border border-slate-700 flex items-center space-x-1.5 transition hidden md:flex"
-              title="Télécharger le guide officiel des 10 comptes et scénarios Factur-X"
-            >
-              <FileText className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Guide PDF 2026</span>
-            </a>
 
             <button
               onClick={handleLogout}
@@ -848,21 +915,153 @@ export default function DashboardPage() {
                     </button>
                   </div>
 
-                  {report.stats.autoFixableCount > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(!report.isValid || report.score < 100 || report.stats.autoFixableCount > 0) && (
+                      <button
+                        onClick={handleAutoRepair}
+                        disabled={repairing}
+                        className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-md transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 flex-shrink-0"
+                      >
+                        {repairing ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Wrench className="w-3.5 h-3.5" />
+                        )}
+                        <span>Auto-Réparer en 1 clic</span>
+                      </button>
+                    )}
+
                     <button
-                      onClick={handleAutoRepair}
-                      disabled={repairing}
-                      className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-md transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 flex-shrink-0"
+                      type="button"
+                      onClick={() => setShowManualCorrection(!showManualCorrection)}
+                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 font-bold text-xs transition flex items-center space-x-1.5 cursor-pointer"
                     >
-                      {repairing ? (
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Wrench className="w-3.5 h-3.5" />
-                      )}
-                      <span>Auto-Réparer & Télécharger XML</span>
+                      <Wrench className="w-3.5 h-3.5 text-amber-400" />
+                      <span>{showManualCorrection ? 'Masquer le studio' : 'Studio de Correction Manuelle'}</span>
                     </button>
-                  )}
+                  </div>
                 </div>
+
+                {/* Studio de Correction Manuelle */}
+                {showManualCorrection && (
+                  <div className="p-5 bg-slate-950/90 border border-amber-500/40 rounded-2xl space-y-4 shadow-xl">
+                    <div className="border-b border-slate-800 pb-3">
+                      <h4 className="text-sm font-bold text-amber-300 flex items-center space-x-2">
+                        <Wrench className="w-4 h-4 text-amber-400" />
+                        <span>Studio de Correction Manuelle & Fiscale</span>
+                      </h4>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Ajustez directement les mentions légales, identifiants SIREN et montants pour recalculer une facture 100% conforme.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                      <div className="space-y-1">
+                        <label className="text-slate-400 font-medium">Numéro de facture</label>
+                        <input
+                          type="text"
+                          value={correctionForm.invoiceNumber}
+                          onChange={(e) => setCorrectionForm({ ...correctionForm, invoiceNumber: e.target.value })}
+                          className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-amber-400"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-slate-400 font-medium">SIREN Vendeur</label>
+                        <input
+                          type="text"
+                          value={correctionForm.sellerSiren}
+                          onChange={(e) => setCorrectionForm({ ...correctionForm, sellerSiren: e.target.value })}
+                          className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-amber-400"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-slate-400 font-medium">N° TVA Intracommunautaire Vendeur</label>
+                        <input
+                          type="text"
+                          value={correctionForm.sellerVat}
+                          onChange={(e) => setCorrectionForm({ ...correctionForm, sellerVat: e.target.value })}
+                          className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-amber-400"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-slate-400 font-medium">Dénomination Client</label>
+                        <input
+                          type="text"
+                          value={correctionForm.buyerName}
+                          onChange={(e) => setCorrectionForm({ ...correctionForm, buyerName: e.target.value })}
+                          className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-amber-400"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-slate-400 font-medium">SIREN Client</label>
+                        <input
+                          type="text"
+                          value={correctionForm.buyerSiren}
+                          onChange={(e) => setCorrectionForm({ ...correctionForm, buyerSiren: e.target.value })}
+                          className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-amber-400"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-slate-400 font-medium">SIRET Client (Chorus Pro / 14 chiffres)</label>
+                        <input
+                          type="text"
+                          value={correctionForm.buyerSiret}
+                          onChange={(e) => setCorrectionForm({ ...correctionForm, buyerSiret: e.target.value })}
+                          className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-amber-400"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-slate-400 font-medium">Total HT (€)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={correctionForm.totalHt}
+                          onChange={(e) => {
+                            const ht = +e.target.value;
+                            const tva = +(ht * 0.2).toFixed(2);
+                            setCorrectionForm({ ...correctionForm, totalHt: ht, totalTva: tva, totalTtc: +(ht + tva).toFixed(2) });
+                          }}
+                          className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-amber-400"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-slate-400 font-medium">Total TVA (€)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={correctionForm.totalTva}
+                          onChange={(e) => {
+                            const tva = +e.target.value;
+                            setCorrectionForm({ ...correctionForm, totalTva: tva, totalTtc: +(correctionForm.totalHt + tva).toFixed(2) });
+                          }}
+                          className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-amber-400"
+                        />
+                      </div>
+                      <div className="space-y-1 md:col-span-2">
+                        <label className="text-slate-400 font-medium">Total TTC (€)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={correctionForm.totalTtc}
+                          onChange={(e) => setCorrectionForm({ ...correctionForm, totalTtc: +e.target.value })}
+                          className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-white font-bold text-emerald-400 focus:outline-none focus:border-amber-400"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end pt-2">
+                      <button
+                        type="button"
+                        onClick={handleApplyManualCorrection}
+                        disabled={repairing}
+                        className="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg transition flex items-center space-x-2 cursor-pointer disabled:opacity-50"
+                      >
+                        <Check className="w-4 h-4" />
+                        <span>{repairing ? 'Correction en cours...' : 'Appliquer les corrections & Régénérer Factur-X'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div className="space-y-2">
                   <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
@@ -1048,6 +1247,16 @@ export default function DashboardPage() {
                       </div>
 
                       <div className="flex items-center space-x-2 flex-shrink-0">
+                        {inv.xmlContent && inv.score < 90 && (
+                          <button
+                            onClick={() => handleRepairSavedInvoice(inv)}
+                            className="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold rounded-lg flex items-center space-x-1.5 transition cursor-pointer"
+                            title="Corriger les non-conformités de cette facture dans le studio"
+                          >
+                            <Wrench className="w-3.5 h-3.5" />
+                            <span>Corriger la facture</span>
+                          </button>
+                        )}
                         {inv.xmlContent && (
                           <button
                             onClick={() => handleDownloadSavedInvoice(inv)}

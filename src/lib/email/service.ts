@@ -43,6 +43,7 @@ export async function sendEmail({ to, subject, html }: SendEmailOptions): Promis
 }
 
 export function getWelcomeEmailHtml(companyName: string): string {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://facturx-guard.vercel.app';
   return `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #090d16; color: #f8fafc; padding: 32px; border-radius: 16px; border: 1px solid #1e293b;">
       <div style="display: flex; align-items: center; margin-bottom: 24px;">
@@ -60,7 +61,7 @@ export function getWelcomeEmailHtml(companyName: string): string {
           <li>Accès à l'API B2B pour connecter Pennylane, Sage ou Cegid</li>
         </ul>
       </div>
-      <a href="http://localhost:3001/dashboard" style="display: inline-block; background: #10b981; color: #022c22; font-weight: bold; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-size: 14px;">Accéder à mon espace client &rarr;</a>
+      <a href="${appUrl}/dashboard" style="display: inline-block; background: #10b981; color: #022c22; font-weight: bold; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-size: 14px;">Accéder à mon espace client &rarr;</a>
       <hr style="border: 0; border-top: 1px solid #1e293b; margin: 32px 0;" />
       <p style="color: #64748b; font-size: 11px;">FacturX Guard • Moteur de conformité conforme aux spécifications FNFE-MPE & DGFiP.</p>
     </div>
@@ -69,6 +70,7 @@ export function getWelcomeEmailHtml(companyName: string): string {
 
 export function getAuditAlertEmailHtml(companyName: string, fileName: string, score: number, errorsCount: number): string {
   const isOk = errorsCount === 0;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://facturx-guard.vercel.app';
   return `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #090d16; color: #f8fafc; padding: 32px; border-radius: 16px; border: 1px solid #1e293b;">
       <h2 style="color: ${isOk ? '#10b981' : '#f43f5e'}; font-size: 20px;">Rapport d'audit Factur-X : ${isOk ? 'Facture Conforme' : 'Anomalies Détectées'}</h2>
@@ -79,7 +81,7 @@ export function getAuditAlertEmailHtml(companyName: string, fileName: string, sc
           ${isOk ? 'Aucune anomalie bloquante.' : `${errorsCount} erreur(s) pouvant entraîner un rejet DGFiP/PDP.`}
         </p>
       </div>
-      <a href="http://localhost:3001/dashboard" style="display: inline-block; background: #10b981; color: #022c22; font-weight: bold; text-decoration: none; padding: 10px 20px; border-radius: 8px; font-size: 13px;">Voir le diagnostic complet</a>
+      <a href="${appUrl}/dashboard" style="display: inline-block; background: #10b981; color: #022c22; font-weight: bold; text-decoration: none; padding: 10px 20px; border-radius: 8px; font-size: 13px;">Voir le diagnostic complet</a>
     </div>
   `;
 }
