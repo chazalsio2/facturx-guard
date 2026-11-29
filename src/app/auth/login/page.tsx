@@ -18,6 +18,24 @@ export default function LoginPage() {
   const [googleCompany, setGoogleCompany] = useState('');
   const [googleLoading, setGoogleLoading] = useState(false);
 
+  // Check if redirected back because Google OAuth is not configured yet
+  React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('google_unconfigured') === 'true') {
+        setShowGoogleModal(true);
+      }
+      if (params.get('error')) {
+        setError(params.get('error'));
+      }
+    }
+  }, []);
+
+  const handleGoogleClick = () => {
+    // Attempt standard Google OAuth redirect
+    window.location.href = '/api/auth/google';
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -224,7 +242,7 @@ export default function LoginPage() {
 
             <button
               type="button"
-              onClick={() => setShowGoogleModal(true)}
+              onClick={handleGoogleClick}
               className="w-full py-2.5 px-4 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-white font-semibold text-xs transition flex items-center justify-center space-x-2 cursor-pointer"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24">

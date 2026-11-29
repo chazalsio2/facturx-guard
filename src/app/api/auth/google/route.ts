@@ -6,14 +6,44 @@ import { sendEmail, getWelcomeEmailHtml } from '@/lib/email/service';
 import crypto from 'crypto';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 /**
- * Google OAuth Callback & One-Click Google Login
+ * GET /api/auth/google
+ * If GOOGLE_CLIENT_ID is set, redirects to Google's official OAuth 2.0 consent page.
+ * Otherwise, returns json informing that credentials are needed.
+ */
+export async function GET(req: NextRequest) {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId) {
+    // If not configured, redirect back to login with a query param
+    return NextResponse.redirect(new URL('/auth/login?google_unconfigured=true', req.url));
+  }
+
+  const host = req.headers.get('x-forwarded-host') || req.headers.get('host') || 'facturx-guard.vercel.app';
+  const proto = req.headers.get('x-forwarded-proto') || 'https';
+  const redirectUri = `${proto}://${host}/api/auth/google/callback`;
+
+  const state = crypto.randomBytes(16).toString('hex');
+  const googleAuthUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  googleAuthUrl.searchParams.set('client_id', clientId);
+  googleAuthUrl.searchParams.set('redirect_uri', redirectUri);
+  googleAuthUrl.searchParams.set('response_type', 'code');
+  googleAuthUrl.searchParams.set('scope', 'openid email profile');
+  googleAuthUrl.searchParams.set('prompt', 'select_account');
+  googleAuthUrl.searchParams.set('state', state);
+
+  return NextResponse.redirect(googleAuthUrl.toString());
+}
+
+/**
+ * POST /api/auth/google
+ * Direct one-click login for simulated/Workspace logins
  */
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { email, name, googleId } = body;
+    const { email, name } = body;
 
     if (!email || !email.includes('@')) {
       return NextResponse.json({ error: 'Email Google manquant.' }, { status: 400 });
@@ -23,7 +53,6 @@ export async function POST(req: NextRequest) {
     let user = db.getUserByEmail(normalizedEmail);
 
     if (!user) {
-      // Auto-provision Google-authenticated enterprise user
       const userId = crypto.randomUUID();
       user = {
         id: userId,
@@ -37,7 +66,6 @@ export async function POST(req: NextRequest) {
 
       db.createUser(user);
 
-      // Trigger automatic welcome email
       sendEmail({
         to: user.email,
         subject: 'Bienvenue sur FacturX Guard !',
@@ -60,7 +88,6 @@ export async function POST(req: NextRequest) {
         email: user.email,
         companyName: user.companyName,
         plan: user.plan,
-        auditsCount: user.auditsCount,
       },
     });
 
@@ -69,12 +96,11 @@ export async function POST(req: NextRequest) {
       secure: isProd,
       sameSite: 'lax',
       path: '/',
-      maxAge: 7 * 24 * 60 * 60,
+      maxAge: 30 * 24 * 60 * 60,
     });
 
     return response;
   } catch (err: any) {
-    console.error('Google OAuth error:', err);
-    return NextResponse.json({ error: err.message || 'Erreur lors de la connexion Google.' }, { status: 500 });
+    return NextResponse.json({ error: err.message || 'Erreur Google Auth.' }, { status: 500 });
   }
 }
