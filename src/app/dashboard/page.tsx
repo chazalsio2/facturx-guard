@@ -1,0 +1,869 @@
+'use client';
+
+import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  ShieldCheck,
+  ShieldAlert,
+  AlertTriangle,
+  CheckCircle2,
+  XCircle,
+  FileText,
+  UploadCloud,
+  Wrench,
+  Download,
+  Building2,
+  DollarSign,
+  Key,
+  CreditCard,
+  LogOut,
+  RefreshCw,
+  Plus,
+  Trash2,
+  Copy,
+  ExternalLink,
+  Code2,
+  Check,
+  UserCheck,
+} from 'lucide-react';
+import { ValidationReport } from '@/lib/facturx/types';
+
+interface UserProfile {
+  id: string;
+  email: string;
+  companyName: string;
+  plan: 'FREE' | 'PRO' | 'CABINET';
+  siren?: string;
+  auditsCount: number;
+}
+
+interface ApiKeyItem {
+  id: string;
+  name: string;
+  prefix: string;
+  createdAt: string;
+  lastUsedAt?: string;
+  requestCount: number;
+}
+
+export default function DashboardPage() {
+  const router = useRouter();
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [loadingUser, setLoadingUser] = useState(true);
+  const [activeTab, setActiveTab] = useState<'audit' | 'batch' | 'keys' | 'billing'>('audit');
+
+  // Audit state
+  const [file, setFile] = useState<File | null>(null);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [report, setReport] = useState<ValidationReport | null>(null);
+  const [auditError, setAuditError] = useState<string | null>(null);
+  const [repairing, setRepairing] = useState(false);
+  const [repairSuccess, setRepairSuccess] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Batch state
+  const [batchFiles, setBatchFiles] = useState<File[]>([]);
+  const [batchLoading, setBatchLoading] = useState(false);
+  const [batchResults, setBatchResults] = useState<any | null>(null);
+  const batchInputRef = useRef<HTMLInputElement>(null);
+
+  // API Keys state
+  const [apiKeys, setApiKeys] = useState<ApiKeyItem[]>([]);
+  const [keysLoading, setKeysLoading] = useState(false);
+  const [newKeyName, setNewKeyName] = useState('');
+  const [newlyCreatedKey, setNewlyCreatedKey] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState(false);
+  const [keyError, setKeyError] = useState<string | null>(null);
+
+  // Billing state
+  const [billingLoading, setBillingLoading] = useState(false);
+  const [billingMsg, setBillingMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchProfile();
+    // Check url params for upgrade notice
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('upgraded') === 'true') {
+        setBillingMsg('Félicitations ! Votre abonnement a été activé avec succès.');
+      }
+    }
+  }, []);
+
+  const fetchProfile = async () => {
+    try {
+      const res = await fetch('/api/auth/me');
+      const data = await res.json();
+      if (!res.ok || !data.authenticated) {
+        router.push('/auth/login');
+        return;
+      }
+      setUser(data.user);
+      if (data.user.plan !== 'FREE') {
+        fetchApiKeys();
+      }
+    } catch (e) {
+      router.push('/auth/login');
+    } finally {
+      setLoadingUser(false);
+    }
+  };
+
+  const fetchApiKeys = async () => {
+    setKeysLoading(true);
+    try {
+      const res = await fetch('/api/keys');
+      const data = await res.json();
+      if (res.ok && data.keys) {
+        setApiKeys(data.keys);
+      }
+    } catch (e) {
+      // ignore
+    } finally {
+      setKeysLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch('/api/auth/me', { method: 'POST' });
+    router.push('/');
+    router.refresh();
+  };
+
+  // --- Audit Handlers ---
+  const handleFileUpload = async (uploadedFile: File) => {
+    setAuditLoading(true);
+    setAuditError(null);
+    setReport(null);
+    setRepairSuccess(null);
+    setFile(uploadedFile);
+
+    const formData = new FormData();
+    formData.append('file', uploadedFile);
+
+    try {
+      const res = await fetch('/api/validate', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erreur lors de l’audit.');
+      setReport(data);
+    } catch (err: any) {
+      setAuditError(err.message || 'Impossible d’analyser le document.');
+    } finally {
+      setAuditLoading(false);
+    }
+  };
+
+  const handleAutoRepair = async () => {
+    if (!report?.invoiceData) return;
+    setRepairing(true);
+    setRepairSuccess(null);
+
+    try {
+      const res = await fetch('/api/repair', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invoiceData: report.invoiceData }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Échec de la réparation.');
+
+      const blob = new Blob([data.xml], { type: 'application/xml' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `repaired-${report.fileName.replace(/\.pdf$/i, '.xml')}`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+
+      setRepairSuccess(
+        `Document réparé ! ${data.repairsApplied.length} correction(s) appliquée(s). Fichier XML téléchargé.`
+      );
+
+      const repairedFile = new File([blob], a.download, { type: 'application/xml' });
+      await handleFileUpload(repairedFile);
+    } catch (err: any) {
+      setAuditError(err.message || 'Erreur lors de la réparation.');
+    } finally {
+      setRepairing(false);
+    }
+  };
+
+  // --- API Key Handlers ---
+  const handleCreateApiKey = async () => {
+    setKeyError(null);
+    try {
+      const res = await fetch('/api/keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newKeyName || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erreur lors de la création de la clé.');
+
+      setNewlyCreatedKey(data.apiKey);
+      setNewKeyName('');
+      fetchApiKeys();
+    } catch (err: any) {
+      setKeyError(err.message);
+    }
+  };
+
+  const handleDeleteApiKey = async (keyId: string) => {
+    if (!confirm('Êtes-vous sûr de vouloir révoquer cette clé API ?')) return;
+    try {
+      await fetch(`/api/keys?id=${keyId}`, { method: 'DELETE' });
+      fetchApiKeys();
+    } catch (e) {
+      // ignore
+    }
+  };
+
+  // --- Billing Checkout ---
+  const handleCheckout = async (targetPlan: 'PRO' | 'CABINET') => {
+    setBillingLoading(true);
+    try {
+      const res = await fetch('/api/billing/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: targetPlan }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erreur de paiement.');
+
+      if (data.url) {
+        window.location.href = data.url;
+      }
+    } catch (err: any) {
+      alert(err.message || 'Erreur lors de l’abonnement.');
+      setBillingLoading(false);
+    }
+  };
+
+  if (loadingUser) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400">
+        <RefreshCw className="w-8 h-8 animate-spin text-emerald-400" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
+      {/* Top Header */}
+      <header className="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <Link href="/" className="flex items-center space-x-2">
+              <div className="p-2 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-xl text-slate-950">
+                <ShieldCheck className="w-5 h-5 text-white" />
+              </div>
+              <span className="text-lg font-bold text-white">FacturX</span>
+              <span className="text-lg font-light text-emerald-400">Guard</span>
+            </Link>
+            <span className="text-slate-600">|</span>
+            <span className="text-xs text-slate-400 font-medium truncate max-w-xs sm:max-w-md">
+              {user?.companyName}
+            </span>
+          </div>
+
+          <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-2">
+              <span
+                className={`text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border ${
+                  user?.plan === 'CABINET'
+                    ? 'bg-teal-500/10 text-teal-400 border-teal-500/30'
+                    : user?.plan === 'PRO'
+                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                    : 'bg-slate-800 text-slate-400 border-slate-700'
+                }`}
+              >
+                {user?.plan === 'CABINET'
+                  ? 'Pack Cabinet Expert'
+                  : user?.plan === 'PRO'
+                  ? 'Pack PME Pro'
+                  : 'Compte Découverte (Free)'}
+              </span>
+            </div>
+
+            <button
+              onClick={handleLogout}
+              className="p-2 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white transition"
+              title="Déconnexion"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Layout */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        {/* Upgrade Banner Notice */}
+        {billingMsg && (
+          <div className="p-4 bg-emerald-950/50 border border-emerald-500/40 rounded-xl flex items-center justify-between text-emerald-200 text-sm">
+            <div className="flex items-center space-x-2">
+              <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+              <span>{billingMsg}</span>
+            </div>
+            <button
+              onClick={() => setBillingMsg(null)}
+              className="text-xs text-slate-400 hover:text-white"
+            >
+              Fermer
+            </button>
+          </div>
+        )}
+
+        {/* Navigation Tabs */}
+        <div className="flex items-center space-x-2 border-b border-slate-800 pb-2">
+          <button
+            onClick={() => setActiveTab('audit')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 cursor-pointer ${
+              activeTab === 'audit'
+                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-900'
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>Audit Unitaire</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('batch')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 cursor-pointer ${
+              activeTab === 'batch'
+                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-900'
+            }`}
+          >
+            <FileText className="w-4 h-4" />
+            <span>Audit par Lot (Batch)</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('keys')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 cursor-pointer ${
+              activeTab === 'keys'
+                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-900'
+            }`}
+          >
+            <Key className="w-4 h-4" />
+            <span>Clés API B2B & Connecteurs</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('billing')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 cursor-pointer ${
+              activeTab === 'billing'
+                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-900'
+            }`}
+          >
+            <CreditCard className="w-4 h-4" />
+            <span>Abonnement & Facturation</span>
+          </button>
+        </div>
+
+        {/* TAB BATCH AUDIT */}
+        {activeTab === 'batch' && (
+          <div className="space-y-6">
+            <div
+              onClick={() => batchInputRef.current?.click()}
+              className="border-2 border-dashed border-slate-700 hover:border-teal-500 rounded-2xl p-8 text-center cursor-pointer bg-slate-900/40 hover:bg-slate-900/70 transition"
+            >
+              <input
+                type="file"
+                multiple
+                ref={batchInputRef}
+                onChange={async (e) => {
+                  if (e.target.files && e.target.files.length > 0) {
+                    const selected = Array.from(e.target.files);
+                    setBatchFiles(selected);
+                    setBatchLoading(true);
+                    setBatchResults(null);
+                    const formData = new FormData();
+                    selected.forEach((f) => formData.append('files', f));
+                    formData.append('autoFix', 'true');
+                    try {
+                      const res = await fetch('/api/batch', { method: 'POST', body: formData });
+                      const data = await res.json();
+                      setBatchResults(data);
+                    } finally {
+                      setBatchLoading(false);
+                    }
+                  }
+                }}
+                accept=".pdf,.xml"
+                className="hidden"
+              />
+              <div className="flex flex-col items-center justify-center space-y-3">
+                <div className="p-3 bg-slate-800 rounded-full text-teal-400">
+                  <FileText className="w-8 h-8" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-base font-semibold text-white">
+                    Sélectionnez plusieurs factures (PDF / XML) pour un audit par lot
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    Idéal pour les cabinets comptables : analyse simultanée et auto-réparation groupée.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {batchLoading && (
+              <div className="p-6 bg-slate-900 border border-slate-800 rounded-xl flex items-center justify-center space-x-3 text-slate-300">
+                <RefreshCw className="w-5 h-5 text-teal-400 animate-spin" />
+                <span className="text-sm font-medium">Traitement par lot en cours ({batchFiles.length} factures)...</span>
+              </div>
+            )}
+
+            {batchResults && (
+              <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 space-y-6">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                  <div>
+                    <h3 className="text-xl font-bold text-white">Rapport global du lot</h3>
+                    <p className="text-xs text-slate-400">
+                      {batchResults.filesProcessed} document(s) audité(s) • Moyenne de conformité : {batchResults.averageScore}/100
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-xs text-slate-400 uppercase font-bold">Erreurs totales</span>
+                    <div className="text-2xl font-black text-rose-400">{batchResults.totalErrors}</div>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  {batchResults.results.map((r: any, idx: number) => (
+                    <div
+                      key={idx}
+                      className="p-3 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between text-xs"
+                    >
+                      <div className="space-y-0.5">
+                        <span className="font-bold text-white">{r.fileName}</span>
+                        <div className="flex items-center space-x-2 text-slate-400 text-[11px]">
+                          <span>Score : {r.score}/100</span>
+                          <span>• {r.complianceLevel}</span>
+                          {r.repairsCount > 0 && <span className="text-emerald-400 font-bold">• {r.repairsCount} auto-fix</span>}
+                        </div>
+                      </div>
+                      <span
+                        className={`px-2 py-1 rounded text-[10px] font-bold ${
+                          r.isValid ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
+                        }`}
+                      >
+                        {r.isValid ? 'VALIDE' : 'À CORRIGER'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 1: AUDIT & AUTO-REPAIR */}
+        {activeTab === 'audit' && (
+          <div className="space-y-6">
+            <div
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                  handleFileUpload(e.dataTransfer.files[0]);
+                }
+              }}
+              onClick={() => fileInputRef.current?.click()}
+              className="border-2 border-dashed border-slate-700 hover:border-emerald-500 rounded-2xl p-8 text-center cursor-pointer bg-slate-900/40 hover:bg-slate-900/70 transition duration-200"
+            >
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={(e) => {
+                  if (e.target.files && e.target.files[0]) {
+                    handleFileUpload(e.target.files[0]);
+                  }
+                }}
+                accept=".pdf,.xml"
+                className="hidden"
+              />
+              <div className="flex flex-col items-center justify-center space-y-3">
+                <div className="p-3 bg-slate-800 rounded-full text-slate-400">
+                  <UploadCloud className="w-8 h-8 text-emerald-400" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-base font-semibold text-white">
+                    Glissez votre facture Factur-X (PDF ou XML) pour audit instantané
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    Contrôle automatique : EN 16931, DGFiP, TVA FR modulo 97, SIREN/SIRET Luhn
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {auditLoading && (
+              <div className="p-6 bg-slate-900 border border-slate-800 rounded-xl flex items-center justify-center space-x-3 text-slate-300">
+                <RefreshCw className="w-5 h-5 text-emerald-400 animate-spin" />
+                <span className="text-sm font-medium">Contrôle de conformité et calculs en cours...</span>
+              </div>
+            )}
+
+            {auditError && (
+              <div className="p-4 bg-rose-950/40 border border-rose-800/60 rounded-xl flex items-start space-x-3 text-rose-200">
+                <ShieldAlert className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
+                <p className="text-xs">{auditError}</p>
+              </div>
+            )}
+
+            {repairSuccess && (
+              <div className="p-4 bg-emerald-950/40 border border-emerald-800/60 rounded-xl flex items-start space-x-3 text-emerald-200">
+                <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
+                <p className="text-xs">{repairSuccess}</p>
+              </div>
+            )}
+
+            {report && (
+              <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 space-y-6">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+                  <div>
+                    <h3 className="text-xl font-bold text-white flex items-center space-x-2">
+                      <span>{report.fileName}</span>
+                      <span className="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300">
+                        Profil {report.profileDetected}
+                      </span>
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Analysé à {new Date(report.validatedAt).toLocaleTimeString('fr-FR')} • Format :{' '}
+                      {report.fileType}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center space-x-4">
+                    <div className="text-right">
+                      <div className="text-xs text-slate-400 uppercase font-bold">Score</div>
+                      <div
+                        className={`text-2xl font-black ${
+                          report.score >= 90
+                            ? 'text-emerald-400'
+                            : report.score >= 60
+                            ? 'text-amber-400'
+                            : 'text-rose-400'
+                        }`}
+                      >
+                        {report.score}/100
+                      </div>
+                    </div>
+                    <div
+                      className={`px-3 py-1.5 rounded-lg border font-bold text-xs flex items-center space-x-2 ${
+                        report.complianceLevel === 'TOTALEMENT_CONFORME'
+                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                          : report.complianceLevel === 'CONFORME_AVEC_RESERVES'
+                          ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                          : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                      }`}
+                    >
+                      <span>{report.complianceLevel.replace(/_/g, ' ')}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {report.stats.autoFixableCount > 0 && (
+                  <div className="p-4 bg-emerald-950/40 border border-emerald-500/30 rounded-xl flex items-center justify-between gap-4">
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-bold text-emerald-300">
+                        {report.stats.autoFixableCount} anomalie(s) réparable(s) automatiquement
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        Rééquilibrage des totaux HT/TVA/TTC et régénération de la clé TVA modulo 97.
+                      </p>
+                    </div>
+                    <button
+                      onClick={handleAutoRepair}
+                      disabled={repairing}
+                      className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-md transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      {repairing ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                      <span>{repairing ? 'Correction...' : 'Auto-Réparer & Télécharger'}</span>
+                    </button>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    Anomalies & Alertes ({report.issues.length})
+                  </h4>
+                  {report.issues.length === 0 ? (
+                    <div className="p-4 bg-emerald-950/20 border border-emerald-500/20 rounded-xl text-center text-xs text-emerald-300 font-semibold">
+                      Facture 100% conforme sans aucune anomalie.
+                    </div>
+                  ) : (
+                    report.issues.map((i) => (
+                      <div
+                        key={i.id}
+                        className="p-3 bg-slate-950 border border-slate-800 rounded-xl flex items-start justify-between text-xs"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center space-x-2">
+                            <span className="font-mono font-bold text-[10px] px-1 py-0.5 bg-slate-800 rounded">
+                              {i.ruleCode}
+                            </span>
+                            <span className="text-slate-400 font-medium uppercase text-[10px]">
+                              {i.category}
+                            </span>
+                          </div>
+                          <p className="text-slate-200 font-medium">{i.message}</p>
+                          {i.fixSuggestion && (
+                            <p className="text-emerald-400 text-[11px]">Suggestion : {i.fixSuggestion}</p>
+                          )}
+                        </div>
+                        {i.autoFixable && (
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold uppercase">
+                            Auto-Fix
+                          </span>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 2: API KEYS & CONNECTORS */}
+        {activeTab === 'keys' && (
+          <div className="space-y-6">
+            {user?.plan === 'FREE' ? (
+              <div className="p-8 bg-slate-900 border border-slate-800 rounded-2xl text-center space-y-4">
+                <Key className="w-10 h-10 text-emerald-400 mx-auto" />
+                <h3 className="text-xl font-bold text-white">Accès API B2B réservé aux abonnés</h3>
+                <p className="text-xs text-slate-400 max-w-md mx-auto">
+                  Passez au Pack PME ou Cabinet pour générer des clés d'API et automatiser vos audits Factur-X
+                  directement depuis vos logiciels ERP, CRM ou facturation.
+                </p>
+                <button
+                  onClick={() => setActiveTab('billing')}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-lg transition"
+                >
+                  Découvrir les forfaits API
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {/* Create Key Box */}
+                <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl space-y-4">
+                  <h3 className="text-lg font-bold text-white">Générer une clé API sécurisée</h3>
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <input
+                      type="text"
+                      placeholder="Nom de la clé (ex: Connecteur Sage / Pennylane)"
+                      value={newKeyName}
+                      onChange={(e) => setNewKeyName(e.target.value)}
+                      className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+                    />
+                    <button
+                      onClick={handleCreateApiKey}
+                      className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center space-x-1.5 transition cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Générer la clé</span>
+                    </button>
+                  </div>
+
+                  {keyError && <p className="text-xs text-rose-400">{keyError}</p>}
+
+                  {/* Secret Revealed Modal/Banner */}
+                  {newlyCreatedKey && (
+                    <div className="p-4 bg-emerald-950/60 border border-emerald-500/50 rounded-xl space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-emerald-300">
+                          Nouvelle clé d'API générée (À copier maintenant) :
+                        </span>
+                        <button
+                          onClick={() => {
+                            navigator.clipboard.writeText(newlyCreatedKey);
+                            setCopiedKey(true);
+                            setTimeout(() => setCopiedKey(false), 2500);
+                          }}
+                          className="px-3 py-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-lg text-xs font-bold flex items-center space-x-1 cursor-pointer"
+                        >
+                          {copiedKey ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                          <span>{copiedKey ? 'Copié !' : 'Copier'}</span>
+                        </button>
+                      </div>
+                      <div className="font-mono text-xs text-emerald-200 bg-black/60 p-2.5 rounded-lg break-all select-all">
+                        {newlyCreatedKey}
+                      </div>
+                      <p className="text-[11px] text-slate-400">
+                        Pour des raisons de sécurité, cette clé ne sera plus jamais réaffichée.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Keys List */}
+                <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl space-y-4">
+                  <h4 className="text-base font-bold text-white">Vos clés d'API actives</h4>
+                  {keysLoading ? (
+                    <p className="text-xs text-slate-400">Chargement des clés...</p>
+                  ) : apiKeys.length === 0 ? (
+                    <p className="text-xs text-slate-400">Aucune clé active pour le moment.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {apiKeys.map((k) => (
+                        <div
+                          key={k.id}
+                          className="p-3 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between text-xs"
+                        >
+                          <div className="space-y-0.5">
+                            <span className="font-bold text-white">{k.name}</span>
+                            <div className="flex items-center space-x-3 text-slate-400 text-[11px]">
+                              <span className="font-mono text-emerald-400">{k.prefix}</span>
+                              <span>• Requêtes : {k.requestCount}</span>
+                              <span>• Créée le : {new Date(k.createdAt).toLocaleDateString('fr-FR')}</span>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => handleDeleteApiKey(k.id)}
+                            className="p-1.5 text-slate-500 hover:text-rose-400 transition"
+                            title="Révoquer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* API Quickstart Code */}
+                <div className="p-6 bg-slate-900/40 border border-slate-800 rounded-2xl space-y-3">
+                  <div className="flex items-center space-x-2 text-xs font-bold text-slate-300">
+                    <Code2 className="w-4 h-4 text-emerald-400" />
+                    <span>Exemple d'appel cURL (Validation automatisée)</span>
+                  </div>
+                  <pre className="p-4 bg-slate-950 border border-slate-800 rounded-xl text-xs font-mono text-slate-300 overflow-x-auto">
+{`curl -X POST https://api.facturx-guard.com/api/v1/validate \\
+  -H "Authorization: Bearer fx_live_votre_cle" \\
+  -F "file=@facture.pdf"`}
+                  </pre>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: BILLING & SUBSCRIPTIONS */}
+        {activeTab === 'billing' && (
+          <div className="space-y-8">
+            <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl space-y-3">
+              <h3 className="text-lg font-bold text-white">Statut de votre abonnement</h3>
+              <p className="text-xs text-slate-400">
+                Vous êtes actuellement sur le forfait :{' '}
+                <span className="font-bold text-emerald-400">{user?.plan}</span>
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Pro PME */}
+              <div
+                className={`p-6 rounded-2xl border flex flex-col justify-between space-y-6 ${
+                  user?.plan === 'PRO'
+                    ? 'bg-emerald-950/20 border-emerald-500'
+                    : 'bg-slate-900/50 border-slate-800'
+                }`}
+              >
+                <div className="space-y-3">
+                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                    PME & Entreprise
+                  </span>
+                  <div className="text-3xl font-black text-white">
+                    99 € <span className="text-sm font-normal text-slate-400">/ mois</span>
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    Conçu pour sécuriser l’ensemble de vos factures entrantes et sortantes.
+                  </p>
+                  <ul className="text-xs text-slate-300 space-y-2">
+                    <li className="flex items-center space-x-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Audits et auto-réparations illimités</span>
+                    </li>
+                    <li className="flex items-center space-x-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Clés d'API B2B incluses</span>
+                    </li>
+                    <li className="flex items-center space-x-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Support prioritaire</span>
+                    </li>
+                  </ul>
+                </div>
+                {user?.plan === 'PRO' ? (
+                  <div className="py-2 text-center text-xs text-emerald-400 font-bold bg-emerald-500/10 rounded-xl border border-emerald-500/20">
+                    Forfait actif
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => handleCheckout('PRO')}
+                    disabled={billingLoading}
+                    className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer"
+                  >
+                    Activer le Pack PME
+                  </button>
+                )}
+              </div>
+
+              {/* Cabinet Expert */}
+              <div
+                className={`p-6 rounded-2xl border flex flex-col justify-between space-y-6 ${
+                  user?.plan === 'CABINET'
+                    ? 'bg-teal-950/20 border-teal-500'
+                    : 'bg-slate-900/50 border-slate-800'
+                }`}
+              >
+                <div className="space-y-3">
+                  <span className="text-xs font-bold uppercase tracking-wider text-teal-400">
+                    Cabinets Comptables & PDP
+                  </span>
+                  <div className="text-3xl font-black text-white">
+                    249 € <span className="text-sm font-normal text-slate-400">/ mois</span>
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    Pour les experts-comptables gérant les flux de plusieurs dizaines de clients.
+                  </p>
+                  <ul className="text-xs text-slate-300 space-y-2">
+                    <li className="flex items-center space-x-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-teal-400" />
+                      <span>Multi-dossiers clients illimité</span>
+                    </li>
+                    <li className="flex items-center space-x-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-teal-400" />
+                      <span>Haute cadence API & Webhooks</span>
+                    </li>
+                    <li className="flex items-center space-x-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-teal-400" />
+                      <span>Traitement par lots (Batch)</span>
+                    </li>
+                  </ul>
+                </div>
+                {user?.plan === 'CABINET' ? (
+                  <div className="py-2 text-center text-xs text-teal-400 font-bold bg-teal-500/10 rounded-xl border border-teal-500/20">
+                    Forfait actif
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => handleCheckout('CABINET')}
+                    disabled={billingLoading}
+                    className="w-full py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs transition cursor-pointer"
+                  >
+                    Activer le Pack Cabinet
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
