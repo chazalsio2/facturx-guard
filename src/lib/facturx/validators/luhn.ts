@@ -5,8 +5,8 @@
 /**
  * Standard Luhn algorithm
  */
-export function verifyLuhn(value: string): boolean {
-  const digits = value.replace(/\s+/g, '');
+export function verifyLuhn(value: string | number): boolean {
+  const digits = String(value ?? '').replace(/\s+/g, '');
   if (!/^\d+$/.test(digits)) return false;
 
   let sum = 0;
@@ -28,8 +28,8 @@ export function verifyLuhn(value: string): boolean {
 /**
  * Validate SIREN (9 digits)
  */
-export function validateSiren(siren: string): { valid: boolean; formatted: string; reason?: string } {
-  const clean = siren.replace(/[^0-9]/g, '');
+export function validateSiren(siren: string | number): { valid: boolean; formatted: string; reason?: string } {
+  const clean = String(siren ?? '').replace(/[^0-9]/g, '');
   if (clean.length !== 9) {
     return { valid: false, formatted: clean, reason: 'Un SIREN doit comporter exactement 9 chiffres.' };
   }
@@ -42,8 +42,8 @@ export function validateSiren(siren: string): { valid: boolean; formatted: strin
 /**
  * Validate SIRET (14 digits: 9 SIREN + 5 NIC)
  */
-export function validateSiret(siret: string): { valid: boolean; formatted: string; reason?: string } {
-  const clean = siret.replace(/[^0-9]/g, '');
+export function validateSiret(siret: string | number): { valid: boolean; formatted: string; reason?: string } {
+  const clean = String(siret ?? '').replace(/[^0-9]/g, '');
   if (clean.length !== 14) {
     return { valid: false, formatted: clean, reason: 'Un SIRET doit comporter exactement 14 chiffres.' };
   }
@@ -71,8 +71,8 @@ export function validateSiret(siret: string): { valid: boolean; formatted: strin
  * Format: FR + 2 characters (keys) + 9 digits SIREN
  * Key check: Key = (12 + 3 * (SIREN % 97)) % 97
  */
-export function validateFrenchVat(vat: string): { valid: boolean; formatted: string; reason?: string } {
-  const clean = vat.toUpperCase().replace(/[^A-Z0-9]/g, '');
+export function validateFrenchVat(vat: string | number): { valid: boolean; formatted: string; reason?: string } {
+  const clean = String(vat ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!clean.startsWith('FR')) {
     return { valid: false, formatted: clean, reason: 'Le numéro de TVA français doit commencer par FR.' };
   }
@@ -109,8 +109,8 @@ export function validateFrenchVat(vat: string): { valid: boolean; formatted: str
 /**
  * Auto-generate French VAT from SIREN
  */
-export function generateFrenchVat(siren: string): string {
-  const clean = siren.replace(/[^0-9]/g, '');
+export function generateFrenchVat(siren: string | number): string {
+  const clean = String(siren ?? '').replace(/[^0-9]/g, '');
   if (clean.length !== 9) return '';
   const sirenNum = parseInt(clean, 10);
   const key = (12 + 3 * (sirenNum % 97)) % 97;
