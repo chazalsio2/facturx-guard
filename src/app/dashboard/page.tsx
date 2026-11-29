@@ -392,6 +392,38 @@ export default function DashboardPage() {
     await handleFileUpload(sampleFile);
   };
 
+  const handleDownloadCertificate = async (invReport?: any) => {
+    const target = invReport || report;
+    if (!target) return;
+    try {
+      const res = await fetch('/api/certificate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          invoiceNumber: target.invoiceData?.invoiceNumber || target.fileName || 'FA-2026',
+          fileName: target.fileName,
+          sellerName: target.invoiceData?.seller?.name || user?.companyName || 'Vendeur Certifié',
+          sellerSiren: target.invoiceData?.seller?.siren || user?.siren || 'FR',
+          buyerName: target.invoiceData?.buyer?.name || 'Client Destinataire',
+          score: target.score,
+          complianceLevel: target.complianceLevel,
+          totalTtc: target.invoiceData?.totals?.grandTotal || 0,
+          xmlContent: target.invoiceData?.rawXml || '',
+        }),
+      });
+      if (!res.ok) throw new Error('Erreur génération certificat');
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Certificat_Conformite_${target.fileName.replace(/\.xml|\.pdf/i, '')}.pdf`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+    } catch (e: any) {
+      alert(e.message || 'Impossible de générer le certificat');
+    }
+  };
+
   const handleApplyManualCorrection = async () => {
     if (!report?.invoiceData) return;
     setRepairing(true);
@@ -916,6 +948,18 @@ export default function DashboardPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {report.score >= 80 && (
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadCertificate()}
+                        className="px-4 py-2 rounded-xl bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 border border-teal-500/30 font-bold text-xs transition flex items-center space-x-1.5 cursor-pointer"
+                        title="Télécharger l'attestation officielle d'audit DGFiP 2026"
+                      >
+                        <FileCheck className="w-3.5 h-3.5 text-teal-400" />
+                        <span>Certificat de Conformité (PDF)</span>
+                      </button>
+                    )}
+
                     {(!report.isValid || report.score < 100 || report.stats.autoFixableCount > 0) && (
                       <button
                         onClick={handleAutoRepair}

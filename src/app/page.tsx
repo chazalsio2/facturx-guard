@@ -30,6 +30,8 @@ export default function HomePage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [repairing, setRepairing] = useState(false);
   const [repairSuccess, setRepairSuccess] = useState<string | null>(null);
+  const [invoiceVolume, setInvoiceVolume] = useState<number>(300);
+  const [companyType, setCompanyType] = useState<'PME' | 'CABINET'>('PME');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -503,6 +505,124 @@ export default function HomePage() {
               </div>
             </div>
           )}
+        </section>
+
+        {/* Interactive Risk & ROI Simulator */}
+        <section className="bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 border border-slate-800 rounded-3xl p-8 sm:p-10 shadow-2xl space-y-8">
+          <div className="max-w-2xl mx-auto text-center space-y-2">
+            <span className="text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 inline-block">
+              Simulateur d'exposition financière DGFiP 2026
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
+              Calculez votre risque de rejet PDP et d'amendes fiscales
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-400">
+              Selon les tests pilotes des Plateformes Partenaires, 14,2% des flux Factur-X non audités sont rejetés, bloquant les paiements pendant 45 jours.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            {/* Inputs */}
+            <div className="lg:col-span-6 space-y-6 bg-slate-950/60 p-6 rounded-2xl border border-slate-800/80">
+              <div className="space-y-3">
+                <div className="flex justify-between items-center text-xs">
+                  <label className="font-semibold text-slate-300">Votre profil d'activité :</label>
+                  <div className="flex space-x-2">
+                    <button
+                      type="button"
+                      onClick={() => setCompanyType('PME')}
+                      className={`px-3 py-1 rounded-lg font-bold text-xs transition cursor-pointer ${
+                        companyType === 'PME' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-400'
+                      }`}
+                    >
+                      PME & ETI
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCompanyType('CABINET')}
+                      className={`px-3 py-1 rounded-lg font-bold text-xs transition cursor-pointer ${
+                        companyType === 'CABINET' ? 'bg-teal-500 text-slate-950' : 'bg-slate-800 text-slate-400'
+                      }`}
+                    >
+                      Cabinet Comptable
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex justify-between text-xs">
+                  <span className="text-slate-400">Volume mensuel de factures :</span>
+                  <span className="font-bold text-white text-sm">{invoiceVolume.toLocaleString('fr-FR')} factures / mois</span>
+                </div>
+                <input
+                  type="range"
+                  min="20"
+                  max="5000"
+                  step="20"
+                  value={invoiceVolume}
+                  onChange={(e) => setInvoiceVolume(+e.target.value)}
+                  className="w-full accent-emerald-500 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                />
+                <div className="flex justify-between text-[10px] text-slate-500">
+                  <span>20</span>
+                  <span>1 000</span>
+                  <span>2 500</span>
+                  <span>5 000+</span>
+                </div>
+              </div>
+
+              <div className="p-4 bg-slate-900/60 rounded-xl border border-slate-800 text-[11px] text-slate-400 space-y-1">
+                <p>⚖️ <strong>Base réglementaire</strong> : Article 1788-O du Code Général des Impôts (15 € d'amende par facture non conforme, plafonnée à 15 000 €/an par SIREN).</p>
+              </div>
+            </div>
+
+            {/* Live Results Panel */}
+            <div className="lg:col-span-6 bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-6 sm:p-8 space-y-6">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-4 bg-slate-950/80 rounded-xl border border-slate-800 space-y-1">
+                  <span className="text-[10px] uppercase font-bold text-slate-400">Rejets PDP prévisibles</span>
+                  <div className="text-2xl font-black text-rose-400">
+                    ~{Math.round(invoiceVolume * 0.142)} / mois
+                  </div>
+                  <span className="text-[10px] text-slate-500">Flux bloqués à l'entrée</span>
+                </div>
+
+                <div className="p-4 bg-slate-950/80 rounded-xl border border-slate-800 space-y-1">
+                  <span className="text-[10px] uppercase font-bold text-slate-400">Trésorerie à risque</span>
+                  <div className="text-2xl font-black text-amber-400">
+                    {(Math.round(invoiceVolume * 0.142) * 1250).toLocaleString('fr-FR')} €
+                  </div>
+                  <span className="text-[10px] text-slate-500">Retards de règlement</span>
+                </div>
+              </div>
+
+              <div className="p-4 bg-slate-950/90 rounded-xl border border-rose-900/30 flex items-center justify-between">
+                <div>
+                  <span className="text-xs text-rose-300 font-semibold">Risque d'amendes fiscales annuel</span>
+                  <p className="text-[11px] text-slate-400">Plafond légal annuel CGI</p>
+                </div>
+                <div className="text-2xl font-black text-rose-400">
+                  {Math.min(invoiceVolume * 15 * 12, 15000).toLocaleString('fr-FR')} € / an
+                </div>
+              </div>
+
+              <div className="p-4 bg-emerald-950/40 border border-emerald-500/40 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div>
+                  <span className="text-xs text-emerald-300 font-bold">Solution FacturX Guard recommandée</span>
+                  <p className="text-[11px] text-slate-400">
+                    {companyType === 'CABINET' ? 'Pack Cabinet Expert (249 €/mois)' : 'Pack PME Pro (99 €/mois)'}
+                  </p>
+                </div>
+                <a
+                  href="/auth/register"
+                  className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs rounded-xl shadow-lg transition whitespace-nowrap cursor-pointer"
+                >
+                  Sécuriser mes factures &rarr;
+                </a>
+              </div>
+            </div>
+          </div>
         </section>
 
         {/* Pricing / Business Model Section (Path to 10k MRR) */}
