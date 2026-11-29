@@ -36,6 +36,9 @@ import {
   FileSpreadsheet,
   Search,
   Filter,
+  Lightbulb,
+  Send,
+  X,
 } from 'lucide-react';
 import { ValidationReport } from '@/lib/facturx/types';
 
@@ -44,6 +47,7 @@ interface UserProfile {
   email: string;
   companyName: string;
   plan: 'FREE' | 'PRO' | 'CABINET';
+  role?: 'ADMIN' | 'USER';
   siren?: string;
   auditsCount: number;
 }
@@ -123,6 +127,14 @@ export default function DashboardPage() {
   const [billingLoading, setBillingLoading] = useState<string | null>(null);
   const [billingMsg, setBillingMsg] = useState<string | null>(null);
   const [billingError, setBillingError] = useState<string | null>(null);
+
+  // Feedback / Recommendation modal state
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
+  const [feedbackTitle, setFeedbackTitle] = useState('');
+  const [feedbackCategory, setFeedbackCategory] = useState<'FEATURE' | 'IMPROVEMENT' | 'BUG' | 'OTHER'>('FEATURE');
+  const [feedbackMessage, setFeedbackMessage] = useState('');
+  const [feedbackSending, setFeedbackSending] = useState(false);
+  const [feedbackSuccess, setFeedbackSuccess] = useState(false);
 
   useEffect(() => {
     fetchProfile();
@@ -619,6 +631,38 @@ export default function DashboardPage() {
     }
   };
 
+  const handleSendFeedback = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!feedbackTitle.trim() || !feedbackMessage.trim()) return;
+    setFeedbackSending(true);
+    try {
+      const res = await fetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: feedbackTitle,
+          category: feedbackCategory,
+          message: feedbackMessage,
+        }),
+      });
+      if (!res.ok) {
+        const d = await res.json();
+        throw new Error(d.error || 'Erreur lors de l’envoi');
+      }
+      setFeedbackSuccess(true);
+      setTimeout(() => {
+        setShowFeedbackModal(false);
+        setFeedbackSuccess(false);
+        setFeedbackTitle('');
+        setFeedbackMessage('');
+      }, 1500);
+    } catch (err: any) {
+      alert(err.message || 'Erreur lors de l’envoi de votre recommandation.');
+    } finally {
+      setFeedbackSending(false);
+    }
+  };
+
   if (loadingUser || !user) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center space-y-4">
@@ -658,7 +702,25 @@ export default function DashboardPage() {
             </Link>
           </div>
 
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-3">
+            <button
+              onClick={() => setShowFeedbackModal(true)}
+              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-semibold border border-emerald-500/30 transition cursor-pointer"
+              title="Donnez votre avis ou demandez une fonctionnalité"
+            >
+              <Lightbulb className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="hidden sm:inline">Suggérer une idée</span>
+            </button>
+
+            {(user?.role === 'ADMIN' || user?.email?.includes('admin') || user?.email?.includes('chazal')) && (
+              <Link
+                href="/admin"
+                className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 text-xs font-bold border border-purple-500/40 transition"
+              >
+                <span>🛡️ Cockpit Admin</span>
+              </Link>
+            )}
+
             <span
               className={`text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border ${
                 user?.plan === 'CABINET'
@@ -1769,6 +1831,106 @@ export default function DashboardPage() {
                   </button>
                 )}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Feedback / Recommendation Modal */}
+        {showFeedbackModal && (
+          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+              <button
+                onClick={() => setShowFeedbackModal(false)}
+                className="absolute top-4 right-4 text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              <div className="flex items-center space-x-3 mb-4">
+                <div className="p-2.5 bg-emerald-500/10 rounded-xl text-emerald-400 border border-emerald-500/20">
+                  <Lightbulb className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-white">Boîte à Idées & Recommandations</h3>
+                  <p className="text-xs text-slate-400">Votre avis est transmis directement à l'équipe FacturX Guard</p>
+                </div>
+              </div>
+
+              {feedbackSuccess ? (
+                <div className="p-4 bg-emerald-950/60 border border-emerald-500/40 rounded-xl text-center space-y-2">
+                  <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto" />
+                  <p className="text-sm font-bold text-emerald-200">Merci pour votre recommandation !</p>
+                  <p className="text-xs text-slate-400">Elle a été enregistrée avec succès dans le Cockpit.</p>
+                </div>
+              ) : (
+                <form onSubmit={handleSendFeedback} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Catégorie
+                    </label>
+                    <select
+                      value={feedbackCategory}
+                      onChange={(e) => setFeedbackCategory(e.target.value as any)}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+                    >
+                      <option value="FEATURE">🚀 Demande de fonctionnalité / connecteur</option>
+                      <option value="IMPROVEMENT">✨ Amélioration de l'interface / vitesse</option>
+                      <option value="BUG">🐛 Signalement d'anomalie</option>
+                      <option value="OTHER">💬 Autre remarque</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Titre de votre idée *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ex: Connecteur Sage 100, ou export spécifique..."
+                      value={feedbackTitle}
+                      onChange={(e) => setFeedbackTitle(e.target.value)}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Détails de votre recommandation *
+                    </label>
+                    <textarea
+                      required
+                      rows={4}
+                      placeholder="Expliquez ce qui vous ferait gagner du temps dans votre gestion quotidienne..."
+                      value={feedbackMessage}
+                      onChange={(e) => setFeedbackMessage(e.target.value)}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 resize-none"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end space-x-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowFeedbackModal(false)}
+                      className="px-4 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={feedbackSending}
+                      className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition flex items-center space-x-2 disabled:opacity-50 cursor-pointer"
+                    >
+                      {feedbackSending ? (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Send className="w-3.5 h-3.5" />
+                      )}
+                      <span>{feedbackSending ? 'Envoi...' : 'Envoyer ma suggestion'}</span>
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           </div>
         )}

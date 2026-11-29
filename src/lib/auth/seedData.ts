@@ -83,6 +83,16 @@ function buildFacturxXml(invoiceNumber: string, sellerName: string, sellerSiren:
 
 export const SEED_USERS: User[] = [
   {
+    id: 'user-admin-001',
+    email: 'admin@facturx-guard.com',
+    companyName: 'FacturX Guard HQ (Super-Admin)',
+    passwordHash: SEED_PASSWORD_HASH,
+    plan: 'CABINET',
+    role: 'ADMIN',
+    createdAt: '2026-10-01T08:00:00.000Z',
+    auditsCount: 1540,
+  },
+  {
     id: 'user-seed-001',
     email: 'dupont@cabinet-expertise.fr',
     companyName: 'Cabinet Dupont & Associés',
@@ -361,5 +371,41 @@ export const SEED_INVOICES: SavedInvoice[] = [
     currency: 'EUR',
     xmlContent: buildFacturxXml('CAC-MED-2026-CONSEIL', 'Audit & Fiscalité Méditerranée', '888777666', 'Laboratoire Cosmétique Bio', 7500.0),
     createdAt: '2026-11-28T16:30:00.000Z',
+  },
+];
+
+export const SEED_FEEDBACKS = [
+  {
+    id: 'fb-001',
+    userId: 'user-seed-001',
+    userEmail: 'dupont@cabinet-expertise.fr',
+    companyName: 'Cabinet Dupont & Associés',
+    title: 'Connecteur direct Pennylane via API',
+    category: 'FEATURE' as const,
+    message: 'Serait-il possible d’ajouter un webhook pour importer directement les brouillards de factures depuis Pennylane sans devoir glisser les fichiers manuellement ?',
+    status: 'EN_COURS' as const,
+    createdAt: '2026-11-28T14:30:00.000Z',
+  },
+  {
+    id: 'fb-002',
+    userId: 'user-seed-006',
+    userEmail: 'facturation@btp-occitanie.fr',
+    companyName: 'BTP Construction Occitanie',
+    title: 'Prise en compte des retenues de garantie BTP',
+    category: 'AMELIORATION' as const,
+    message: 'Dans le BTP nous avons souvent 5% de retenue de garantie légale. L’auto-réparation actuelle est top, mais ce serait génial si elle calculait automatiquement la ligne de retenue.',
+    status: 'NOUVEAU' as const,
+    createdAt: '2026-11-29T10:15:00.000Z',
+  },
+  {
+    id: 'fb-003',
+    userId: 'user-seed-003',
+    userEmail: 'finance@novatech-cloud.io',
+    companyName: 'NovaTech Cloud Solutions',
+    title: 'Rapport d’audit certifié par lot en PDF consolidé',
+    category: 'FEATURE' as const,
+    message: 'L’export CSV du lot est super utile ! Un récapitulatif PDF d’audit global d’une page pour nos commissaires aux comptes serait un vrai plus.',
+    status: 'VALIDE' as const,
+    createdAt: '2026-11-27T16:00:00.000Z',
   },
 ];

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { SEED_USERS, SEED_INVOICES } from './seedData';
+import { SEED_USERS, SEED_INVOICES, SEED_FEEDBACKS } from './seedData';
 
 export interface User {
   id: string;
@@ -10,10 +10,23 @@ export interface User {
   companyName: string;
   siren?: string;
   plan: 'FREE' | 'PRO' | 'CABINET';
+  role?: 'ADMIN' | 'USER';
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
   createdAt: string;
   auditsCount: number;
+}
+
+export interface FeedbackRecord {
+  id: string;
+  userId: string;
+  userEmail: string;
+  companyName: string;
+  title: string;
+  category: 'FEATURE' | 'AMELIORATION' | 'BUG' | 'AUTRE';
+  message: string;
+  status: 'NOUVEAU' | 'EN_COURS' | 'VALIDE';
+  createdAt: string;
 }
 
 export interface ApiKeyRecord {
@@ -58,6 +71,7 @@ interface DatabaseSchema {
   apiKeysByHash: Record<string, string>; // hash -> apiKeyId
   audits: AuditRecord[];
   savedInvoices: Record<string, SavedInvoice>; // key: invoiceId
+  feedbacks: Record<string, FeedbackRecord>; // key: feedbackId
 }
 
 const isServerless = !!(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
@@ -73,6 +87,7 @@ function seedDefaults(schema: DatabaseSchema): DatabaseSchema {
   if (!schema.audits) schema.audits = [];
   if (!schema.apiKeys) schema.apiKeys = {};
   if (!schema.apiKeysByHash) schema.apiKeysByHash = {};
+  if (!schema.feedbacks) schema.feedbacks = {};
 
   for (const u of SEED_USERS) {
     if (!schema.users[u.id]) {
@@ -84,6 +99,12 @@ function seedDefaults(schema: DatabaseSchema): DatabaseSchema {
   for (const inv of SEED_INVOICES) {
     if (!schema.savedInvoices[inv.id]) {
       schema.savedInvoices[inv.id] = inv;
+    }
+  }
+
+  for (const fb of SEED_FEEDBACKS) {
+    if (!schema.feedbacks[fb.id]) {
+      schema.feedbacks[fb.id] = fb;
     }
   }
 
@@ -116,6 +137,7 @@ function initDb(): DatabaseSchema {
     apiKeysByHash: {},
     audits: [],
     savedInvoices: {},
+    feedbacks: {},
   });
 
   try {
@@ -258,5 +280,43 @@ export const db = {
     delete getDb().savedInvoices[invoiceId];
     persistDb();
     return true;
+  },
+
+  // Admin & User Management
+  getAllUsers(): User[] {
+    return Object.values(getDb().users).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  },
+
+  updateUserPlan(userId: string, plan: 'FREE' | 'PRO' | 'CABINET'): User | null {
+    const user = getDb().users[userId];
+    if (!user) return null;
+    user.plan = plan;
+    persistDb();
+    return user;
+  },
+
+  // Feedback & Feature Requests
+  createFeedback(record: FeedbackRecord): FeedbackRecord {
+    if (!getDb().feedbacks) getDb().feedbacks = {};
+    getDb().feedbacks[record.id] = record;
+    persistDb();
+    return record;
+  },
+
+  getAllFeedbacks(): FeedbackRecord[] {
+    if (!getDb().feedbacks) return [];
+    return Object.values(getDb().feedbacks).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  },
+
+  updateFeedbackStatus(id: string, status: FeedbackRecord['status']): FeedbackRecord | null {
+    const db = getDb();
+    if (!db.feedbacks || !db.feedbacks[id]) return null;
+    db.feedbacks[id]!.status = status;
+    persistDb();
+    return db.feedbacks[id] ?? null;
   },
 };
