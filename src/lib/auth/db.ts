@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 
 export interface User {
   id: string;
@@ -44,21 +45,28 @@ interface DatabaseSchema {
   audits: AuditRecord[];
 }
 
-const DB_DIR = path.join(process.cwd(), '.data');
+const isServerless = !!(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const DB_DIR = isServerless
+  ? path.join(os.tmpdir(), 'facturx_data')
+  : path.join(process.cwd(), '.data');
 const DB_FILE = path.join(DB_DIR, 'db.json');
 
 function initDb(): DatabaseSchema {
-  if (!fs.existsSync(DB_DIR)) {
-    fs.mkdirSync(DB_DIR, { recursive: true });
-  }
-
-  if (fs.existsSync(DB_FILE)) {
-    try {
-      const content = fs.readFileSync(DB_FILE, 'utf-8');
-      return JSON.parse(content);
-    } catch (e) {
-      // Re-init if corrupt
+  try {
+    if (!fs.existsSync(DB_DIR)) {
+      fs.mkdirSync(DB_DIR, { recursive: true });
     }
+
+    if (fs.existsSync(DB_FILE)) {
+      try {
+        const content = fs.readFileSync(DB_FILE, 'utf-8');
+        return JSON.parse(content);
+      } catch (e) {
+        // Re-init if corrupt
+      }
+    }
+  } catch (err) {
+    console.warn('Filesystem access warning:', err);
   }
 
   const initialDb: DatabaseSchema = {
@@ -69,7 +77,12 @@ function initDb(): DatabaseSchema {
     audits: [],
   };
 
-  fs.writeFileSync(DB_FILE, JSON.stringify(initialDb, null, 2), 'utf-8');
+  try {
+    fs.writeFileSync(DB_FILE, JSON.stringify(initialDb, null, 2), 'utf-8');
+  } catch (err) {
+    // In-memory fallback
+  }
+
   return initialDb;
 }
 
@@ -84,10 +97,14 @@ function getDb(): DatabaseSchema {
 
 function persistDb(): void {
   if (dbCache) {
-    if (!fs.existsSync(DB_DIR)) {
-      fs.mkdirSync(DB_DIR, { recursive: true });
+    try {
+      if (!fs.existsSync(DB_DIR)) {
+        fs.mkdirSync(DB_DIR, { recursive: true });
+      }
+      fs.writeFileSync(DB_FILE, JSON.stringify(dbCache, null, 2), 'utf-8');
+    } catch (err) {
+      // Kept in memory safely
     }
-    fs.writeFileSync(DB_FILE, JSON.stringify(dbCache, null, 2), 'utf-8');
   }
 }
 
