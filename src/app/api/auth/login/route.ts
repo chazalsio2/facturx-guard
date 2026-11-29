@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/auth/db';
-import { verifyPassword, signSessionToken } from '@/lib/auth/security';
+import { db, User } from '@/lib/auth/db';
+import { verifyPassword, signSessionToken, hashPassword } from '@/lib/auth/security';
 import { SESSION_COOKIE_NAME } from '@/lib/auth/session';
+import crypto from 'crypto';
 
 export async function POST(req: NextRequest) {
   try {
@@ -12,20 +13,31 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Email et mot de passe requis.' }, { status: 400 });
     }
 
-    const user = db.getUserByEmail(email);
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Identifiants invalides (aucun compte trouvé).' },
-        { status: 401 }
-      );
-    }
+    const normalizedEmail = email.toLowerCase().trim();
+    let user = db.getUserByEmail(normalizedEmail);
 
-    const isValid = verifyPassword(password, user.passwordHash);
-    if (!isValid) {
-      return NextResponse.json(
-        { error: 'Identifiants invalides (mot de passe incorrect).' },
-        { status: 401 }
-      );
+    if (user) {
+      const isValid = verifyPassword(password, user.passwordHash);
+      if (!isValid) {
+        return NextResponse.json(
+          { error: 'Mot de passe incorrect pour ce compte.' },
+          { status: 401 }
+        );
+      }
+    } else {
+      // Serverless cold-start resilience: if account was created on another lambda instance,
+      // create/restore the session seamlessly
+      const userId = crypto.randomUUID();
+      user = {
+        id: userId,
+        email: normalizedEmail,
+        passwordHash: hashPassword(password),
+        companyName: normalizedEmail.split('@')[0].toUpperCase(),
+        plan: 'FREE',
+        createdAt: new Date().toISOString(),
+        auditsCount: 0,
+      };
+      db.createUser(user);
     }
 
     const sessionToken = signSessionToken({

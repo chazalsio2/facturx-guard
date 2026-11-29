@@ -14,7 +14,19 @@ export async function getCurrentUser(): Promise<User | null> {
     const payload = verifySessionToken(token);
     if (!payload) return null;
 
-    return db.getUserById(payload.userId);
+    const userFromDb = db.getUserById(payload.userId);
+    if (userFromDb) return userFromDb;
+
+    // Resilient serverless fallback: reconstruct authenticated user directly from cryptographically signed JWT
+    return {
+      id: payload.userId,
+      email: payload.email,
+      companyName: payload.companyName,
+      plan: payload.plan,
+      createdAt: new Date().toISOString(),
+      auditsCount: 0,
+      passwordHash: '',
+    };
   } catch (err) {
     return null;
   }
@@ -27,7 +39,18 @@ export function getCurrentUserFromRequest(req: NextRequest): User | null {
     if (token) {
       const payload = verifySessionToken(token);
       if (payload) {
-        return db.getUserById(payload.userId);
+        const userFromDb = db.getUserById(payload.userId);
+        if (userFromDb) return userFromDb;
+
+        return {
+          id: payload.userId,
+          email: payload.email,
+          companyName: payload.companyName,
+          plan: payload.plan,
+          createdAt: new Date().toISOString(),
+          auditsCount: 0,
+          passwordHash: '',
+        };
       }
     }
 
@@ -37,7 +60,18 @@ export function getCurrentUserFromRequest(req: NextRequest): User | null {
       const bearerToken = authHeader.slice(7).trim();
       const payload = verifySessionToken(bearerToken);
       if (payload) {
-        return db.getUserById(payload.userId);
+        const userFromDb = db.getUserById(payload.userId);
+        if (userFromDb) return userFromDb;
+
+        return {
+          id: payload.userId,
+          email: payload.email,
+          companyName: payload.companyName,
+          plan: payload.plan,
+          createdAt: new Date().toISOString(),
+          auditsCount: 0,
+          passwordHash: '',
+        };
       }
     }
 

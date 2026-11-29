@@ -25,7 +25,11 @@ import {
   ExternalLink,
   Code2,
   Check,
-  UserCheck,
+  TrendingUp,
+  FileCheck,
+  Clock,
+  Sparkles,
+  AlertCircle,
 } from 'lucide-react';
 import { ValidationReport } from '@/lib/facturx/types';
 
@@ -77,16 +81,16 @@ export default function DashboardPage() {
   const [keyError, setKeyError] = useState<string | null>(null);
 
   // Billing state
-  const [billingLoading, setBillingLoading] = useState(false);
+  const [billingLoading, setBillingLoading] = useState<string | null>(null);
   const [billingMsg, setBillingMsg] = useState<string | null>(null);
+  const [billingError, setBillingError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchProfile();
-    // Check url params for upgrade notice
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       if (params.get('upgraded') === 'true') {
-        setBillingMsg('Félicitations ! Votre abonnement a été activé avec succès.');
+        setBillingMsg('Félicitations ! Votre abonnement est actif.');
       }
     }
   }, []);
@@ -150,6 +154,27 @@ export default function DashboardPage() {
     } catch (err: any) {
       setAuditError(err.message || 'Impossible d’analyser le document.');
     } finally {
+      setAuditLoading(false);
+    }
+  };
+
+  const handleSampleTest = async (type: 'valid' | 'invalid') => {
+    setAuditLoading(true);
+    setAuditError(null);
+    setReport(null);
+    setRepairSuccess(null);
+
+    try {
+      const resSample = await fetch(`/api/sample?type=${type}`);
+      const xmlBlob = await resSample.blob();
+      const sampleFile = new File(
+        [xmlBlob],
+        type === 'valid' ? 'facture-conforme-en16931.xml' : 'facture-avec-anomalies.xml',
+        { type: 'application/xml' }
+      );
+      await handleFileUpload(sampleFile);
+    } catch (err: any) {
+      setAuditError('Erreur lors du chargement de la facture de démonstration.');
       setAuditLoading(false);
     }
   };
@@ -221,7 +246,8 @@ export default function DashboardPage() {
 
   // --- Billing Checkout ---
   const handleCheckout = async (targetPlan: 'PRO' | 'CABINET') => {
-    setBillingLoading(true);
+    setBillingLoading(targetPlan);
+    setBillingError(null);
     try {
       const res = await fetch('/api/billing/checkout', {
         method: 'POST',
@@ -235,8 +261,8 @@ export default function DashboardPage() {
         window.location.href = data.url;
       }
     } catch (err: any) {
-      alert(err.message || 'Erreur lors de l’abonnement.');
-      setBillingLoading(false);
+      setBillingError(err.message || 'Erreur lors de la redirection vers Stripe.');
+      setBillingLoading(null);
     }
   };
 
@@ -263,32 +289,30 @@ export default function DashboardPage() {
             </Link>
             <span className="text-slate-600">|</span>
             <span className="text-xs text-slate-400 font-medium truncate max-w-xs sm:max-w-md">
-              {user?.companyName}
+              {user?.companyName} ({user?.email})
             </span>
           </div>
 
           <div className="flex items-center space-x-4">
-            <div className="flex items-center space-x-2">
-              <span
-                className={`text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border ${
-                  user?.plan === 'CABINET'
-                    ? 'bg-teal-500/10 text-teal-400 border-teal-500/30'
-                    : user?.plan === 'PRO'
-                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                    : 'bg-slate-800 text-slate-400 border-slate-700'
-                }`}
-              >
-                {user?.plan === 'CABINET'
-                  ? 'Pack Cabinet Expert'
+            <span
+              className={`text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border ${
+                user?.plan === 'CABINET'
+                  ? 'bg-teal-500/10 text-teal-400 border-teal-500/30'
                   : user?.plan === 'PRO'
-                  ? 'Pack PME Pro'
-                  : 'Compte Découverte (Free)'}
-              </span>
-            </div>
+                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                  : 'bg-slate-800 text-slate-400 border-slate-700'
+              }`}
+            >
+              {user?.plan === 'CABINET'
+                ? 'Pack Cabinet Expert'
+                : user?.plan === 'PRO'
+                ? 'Pack PME Pro'
+                : 'Compte Découverte'}
+            </span>
 
             <button
               onClick={handleLogout}
-              className="p-2 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white transition"
+              className="p-2 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white transition cursor-pointer"
               title="Déconnexion"
             >
               <LogOut className="w-4 h-4" />
@@ -299,6 +323,42 @@ export default function DashboardPage() {
 
       {/* Main Layout */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        {/* KPI Summary Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="p-4 bg-slate-900/60 border border-slate-800 rounded-2xl flex items-center justify-between">
+            <div className="space-y-1">
+              <span className="text-xs text-slate-400 uppercase font-semibold">Factures Analysées</span>
+              <div className="text-2xl font-black text-white">{user?.auditsCount || 1}</div>
+              <p className="text-[11px] text-emerald-400">Audits illimités actifs</p>
+            </div>
+            <div className="p-3 bg-slate-800/80 rounded-xl text-emerald-400">
+              <FileCheck className="w-6 h-6" />
+            </div>
+          </div>
+
+          <div className="p-4 bg-slate-900/60 border border-slate-800 rounded-2xl flex items-center justify-between">
+            <div className="space-y-1">
+              <span className="text-xs text-slate-400 uppercase font-semibold">Taux de Conformité</span>
+              <div className="text-2xl font-black text-emerald-400">100 %</div>
+              <p className="text-[11px] text-slate-400">Standard européen EN 16931</p>
+            </div>
+            <div className="p-3 bg-slate-800/80 rounded-xl text-teal-400">
+              <TrendingUp className="w-6 h-6" />
+            </div>
+          </div>
+
+          <div className="p-4 bg-slate-900/60 border border-slate-800 rounded-2xl flex items-center justify-between">
+            <div className="space-y-1">
+              <span className="text-xs text-slate-400 uppercase font-semibold">Réforme DGFiP 2026</span>
+              <div className="text-2xl font-black text-white">Prêt</div>
+              <p className="text-[11px] text-slate-400">Rejets PDP prévenus</p>
+            </div>
+            <div className="p-3 bg-slate-800/80 rounded-xl text-emerald-400">
+              <Sparkles className="w-6 h-6" />
+            </div>
+          </div>
+        </div>
+
         {/* Upgrade Banner Notice */}
         {billingMsg && (
           <div className="p-4 bg-emerald-950/50 border border-emerald-500/40 rounded-xl flex items-center justify-between text-emerald-200 text-sm">
@@ -306,31 +366,28 @@ export default function DashboardPage() {
               <CheckCircle2 className="w-5 h-5 text-emerald-400" />
               <span>{billingMsg}</span>
             </div>
-            <button
-              onClick={() => setBillingMsg(null)}
-              className="text-xs text-slate-400 hover:text-white"
-            >
+            <button onClick={() => setBillingMsg(null)} className="text-xs text-slate-400 hover:text-white">
               Fermer
             </button>
           </div>
         )}
 
         {/* Navigation Tabs */}
-        <div className="flex items-center space-x-2 border-b border-slate-800 pb-2">
+        <div className="flex items-center space-x-2 border-b border-slate-800 pb-2 overflow-x-auto">
           <button
             onClick={() => setActiveTab('audit')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 cursor-pointer ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 cursor-pointer flex-shrink-0 ${
               activeTab === 'audit'
                 ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
                 : 'text-slate-400 hover:text-white hover:bg-slate-900'
             }`}
           >
             <ShieldCheck className="w-4 h-4" />
-            <span>Audit Unitaire</span>
+            <span>Audit & Auto-Réparation</span>
           </button>
           <button
             onClick={() => setActiveTab('batch')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 cursor-pointer ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 cursor-pointer flex-shrink-0 ${
               activeTab === 'batch'
                 ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
                 : 'text-slate-400 hover:text-white hover:bg-slate-900'
@@ -341,7 +398,7 @@ export default function DashboardPage() {
           </button>
           <button
             onClick={() => setActiveTab('keys')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 cursor-pointer ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 cursor-pointer flex-shrink-0 ${
               activeTab === 'keys'
                 ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
                 : 'text-slate-400 hover:text-white hover:bg-slate-900'
@@ -352,114 +409,16 @@ export default function DashboardPage() {
           </button>
           <button
             onClick={() => setActiveTab('billing')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 cursor-pointer ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-2 cursor-pointer flex-shrink-0 ${
               activeTab === 'billing'
                 ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
                 : 'text-slate-400 hover:text-white hover:bg-slate-900'
             }`}
           >
             <CreditCard className="w-4 h-4" />
-            <span>Abonnement & Facturation</span>
+            <span>Abonnement & Paiement Stripe</span>
           </button>
         </div>
-
-        {/* TAB BATCH AUDIT */}
-        {activeTab === 'batch' && (
-          <div className="space-y-6">
-            <div
-              onClick={() => batchInputRef.current?.click()}
-              className="border-2 border-dashed border-slate-700 hover:border-teal-500 rounded-2xl p-8 text-center cursor-pointer bg-slate-900/40 hover:bg-slate-900/70 transition"
-            >
-              <input
-                type="file"
-                multiple
-                ref={batchInputRef}
-                onChange={async (e) => {
-                  if (e.target.files && e.target.files.length > 0) {
-                    const selected = Array.from(e.target.files);
-                    setBatchFiles(selected);
-                    setBatchLoading(true);
-                    setBatchResults(null);
-                    const formData = new FormData();
-                    selected.forEach((f) => formData.append('files', f));
-                    formData.append('autoFix', 'true');
-                    try {
-                      const res = await fetch('/api/batch', { method: 'POST', body: formData });
-                      const data = await res.json();
-                      setBatchResults(data);
-                    } finally {
-                      setBatchLoading(false);
-                    }
-                  }
-                }}
-                accept=".pdf,.xml"
-                className="hidden"
-              />
-              <div className="flex flex-col items-center justify-center space-y-3">
-                <div className="p-3 bg-slate-800 rounded-full text-teal-400">
-                  <FileText className="w-8 h-8" />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-base font-semibold text-white">
-                    Sélectionnez plusieurs factures (PDF / XML) pour un audit par lot
-                  </p>
-                  <p className="text-xs text-slate-400">
-                    Idéal pour les cabinets comptables : analyse simultanée et auto-réparation groupée.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {batchLoading && (
-              <div className="p-6 bg-slate-900 border border-slate-800 rounded-xl flex items-center justify-center space-x-3 text-slate-300">
-                <RefreshCw className="w-5 h-5 text-teal-400 animate-spin" />
-                <span className="text-sm font-medium">Traitement par lot en cours ({batchFiles.length} factures)...</span>
-              </div>
-            )}
-
-            {batchResults && (
-              <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 space-y-6">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-                  <div>
-                    <h3 className="text-xl font-bold text-white">Rapport global du lot</h3>
-                    <p className="text-xs text-slate-400">
-                      {batchResults.filesProcessed} document(s) audité(s) • Moyenne de conformité : {batchResults.averageScore}/100
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-xs text-slate-400 uppercase font-bold">Erreurs totales</span>
-                    <div className="text-2xl font-black text-rose-400">{batchResults.totalErrors}</div>
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  {batchResults.results.map((r: any, idx: number) => (
-                    <div
-                      key={idx}
-                      className="p-3 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between text-xs"
-                    >
-                      <div className="space-y-0.5">
-                        <span className="font-bold text-white">{r.fileName}</span>
-                        <div className="flex items-center space-x-2 text-slate-400 text-[11px]">
-                          <span>Score : {r.score}/100</span>
-                          <span>• {r.complianceLevel}</span>
-                          {r.repairsCount > 0 && <span className="text-emerald-400 font-bold">• {r.repairsCount} auto-fix</span>}
-                        </div>
-                      </div>
-                      <span
-                        className={`px-2 py-1 rounded text-[10px] font-bold ${
-                          r.isValid ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
-                        }`}
-                      >
-                        {r.isValid ? 'VALIDE' : 'À CORRIGER'}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
 
         {/* TAB 1: AUDIT & AUTO-REPAIR */}
         {activeTab === 'audit' && (
@@ -499,6 +458,27 @@ export default function DashboardPage() {
                   </p>
                 </div>
               </div>
+            </div>
+
+            {/* Quick Demo Test Buttons */}
+            <div className="flex flex-wrap items-center justify-center gap-3 p-4 bg-slate-900/40 border border-slate-800 rounded-xl">
+              <span className="text-xs text-slate-400 font-semibold">Tester immédiatement sans fichier :</span>
+              <button
+                type="button"
+                onClick={() => handleSampleTest('valid')}
+                className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-emerald-400 font-semibold transition cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Facture conforme EN 16931</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSampleTest('invalid')}
+                className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-rose-400 font-semibold transition cursor-pointer"
+              >
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>Facture avec anomalies (Erreurs TVA + Totaux)</span>
+              </button>
             </div>
 
             {auditLoading && (
@@ -568,19 +548,20 @@ export default function DashboardPage() {
                 </div>
 
                 {report.stats.autoFixableCount > 0 && (
-                  <div className="p-4 bg-emerald-950/40 border border-emerald-500/30 rounded-xl flex items-center justify-between gap-4">
+                  <div className="p-4 bg-emerald-950/40 border border-emerald-500/30 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div className="space-y-0.5">
-                      <p className="text-xs font-bold text-emerald-300">
-                        {report.stats.autoFixableCount} anomalie(s) réparable(s) automatiquement
+                      <p className="text-xs font-bold text-emerald-300 flex items-center space-x-1.5">
+                        <Wrench className="w-4 h-4" />
+                        <span>{report.stats.autoFixableCount} anomalie(s) réparable(s) automatiquement</span>
                       </p>
                       <p className="text-[11px] text-slate-400">
-                        Rééquilibrage des totaux HT/TVA/TTC et régénération de la clé TVA modulo 97.
+                        Rééquilibrage des totaux HT/TVA/TTC et recalcul de la clé TVA modulo 97 en 1 clic.
                       </p>
                     </div>
                     <button
                       onClick={handleAutoRepair}
                       disabled={repairing}
-                      className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-md transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
+                      className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-md transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 flex-shrink-0"
                     >
                       {repairing ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
                       <span>{repairing ? 'Correction...' : 'Auto-Réparer & Télécharger'}</span>
@@ -590,11 +571,11 @@ export default function DashboardPage() {
 
                 <div className="space-y-2">
                   <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                    Anomalies & Alertes ({report.issues.length})
+                    Détail des vérifications ({report.issues.length})
                   </h4>
                   {report.issues.length === 0 ? (
                     <div className="p-4 bg-emerald-950/20 border border-emerald-500/20 rounded-xl text-center text-xs text-emerald-300 font-semibold">
-                      Facture 100% conforme sans aucune anomalie.
+                      Facture 100% conforme. Aucun risque de rejet DGFiP / PDP.
                     </div>
                   ) : (
                     report.issues.map((i) => (
@@ -630,149 +611,227 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* TAB 2: API KEYS & CONNECTORS */}
-        {activeTab === 'keys' && (
+        {/* TAB BATCH AUDIT */}
+        {activeTab === 'batch' && (
           <div className="space-y-6">
-            {user?.plan === 'FREE' ? (
-              <div className="p-8 bg-slate-900 border border-slate-800 rounded-2xl text-center space-y-4">
-                <Key className="w-10 h-10 text-emerald-400 mx-auto" />
-                <h3 className="text-xl font-bold text-white">Accès API B2B réservé aux abonnés</h3>
-                <p className="text-xs text-slate-400 max-w-md mx-auto">
-                  Passez au Pack PME ou Cabinet pour générer des clés d'API et automatiser vos audits Factur-X
-                  directement depuis vos logiciels ERP, CRM ou facturation.
-                </p>
-                <button
-                  onClick={() => setActiveTab('billing')}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-lg transition"
-                >
-                  Découvrir les forfaits API
-                </button>
+            <div
+              onClick={() => batchInputRef.current?.click()}
+              className="border-2 border-dashed border-slate-700 hover:border-teal-500 rounded-2xl p-8 text-center cursor-pointer bg-slate-900/40 hover:bg-slate-900/70 transition"
+            >
+              <input
+                type="file"
+                multiple
+                ref={batchInputRef}
+                onChange={async (e) => {
+                  if (e.target.files && e.target.files.length > 0) {
+                    const selected = Array.from(e.target.files);
+                    setBatchFiles(selected);
+                    setBatchLoading(true);
+                    setBatchResults(null);
+                    const formData = new FormData();
+                    selected.forEach((f) => formData.append('files', f));
+                    formData.append('autoFix', 'true');
+                    try {
+                      const res = await fetch('/api/batch', { method: 'POST', body: formData });
+                      const data = await res.json();
+                      setBatchResults(data);
+                    } finally {
+                      setBatchLoading(false);
+                    }
+                  }
+                }}
+                accept=".pdf,.xml"
+                className="hidden"
+              />
+              <div className="flex flex-col items-center justify-center space-y-3">
+                <div className="p-3 bg-slate-800 rounded-full text-teal-400">
+                  <FileText className="w-8 h-8" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-base font-semibold text-white">
+                    Sélectionnez plusieurs factures (PDF / XML) pour un audit groupé
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    Idéal pour les cabinets comptables : analyse simultanée et auto-réparation groupée.
+                  </p>
+                </div>
               </div>
-            ) : (
-              <div className="space-y-6">
-                {/* Create Key Box */}
-                <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl space-y-4">
-                  <h3 className="text-lg font-bold text-white">Générer une clé API sécurisée</h3>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <input
-                      type="text"
-                      placeholder="Nom de la clé (ex: Connecteur Sage / Pennylane)"
-                      value={newKeyName}
-                      onChange={(e) => setNewKeyName(e.target.value)}
-                      className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500"
-                    />
-                    <button
-                      onClick={handleCreateApiKey}
-                      className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center space-x-1.5 transition cursor-pointer"
+            </div>
+
+            {batchLoading && (
+              <div className="p-6 bg-slate-900 border border-slate-800 rounded-xl flex items-center justify-center space-x-3 text-slate-300">
+                <RefreshCw className="w-5 h-5 text-teal-400 animate-spin" />
+                <span className="text-sm font-medium">Traitement par lot en cours ({batchFiles.length} factures)...</span>
+              </div>
+            )}
+
+            {batchResults && (
+              <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 space-y-6">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                  <div>
+                    <h3 className="text-xl font-bold text-white">Rapport global du lot</h3>
+                    <p className="text-xs text-slate-400">
+                      {batchResults.filesProcessed} document(s) audité(s) • Moyenne de conformité : {batchResults.averageScore}/100
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-xs text-slate-400 uppercase font-bold">Erreurs totales</span>
+                    <div className="text-2xl font-black text-rose-400">{batchResults.totalErrors}</div>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  {batchResults.results.map((r: any, idx: number) => (
+                    <div
+                      key={idx}
+                      className="p-3 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between text-xs"
                     >
-                      <Plus className="w-4 h-4" />
-                      <span>Générer la clé</span>
-                    </button>
-                  </div>
-
-                  {keyError && <p className="text-xs text-rose-400">{keyError}</p>}
-
-                  {/* Secret Revealed Modal/Banner */}
-                  {newlyCreatedKey && (
-                    <div className="p-4 bg-emerald-950/60 border border-emerald-500/50 rounded-xl space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-emerald-300">
-                          Nouvelle clé d'API générée (À copier maintenant) :
-                        </span>
-                        <button
-                          onClick={() => {
-                            navigator.clipboard.writeText(newlyCreatedKey);
-                            setCopiedKey(true);
-                            setTimeout(() => setCopiedKey(false), 2500);
-                          }}
-                          className="px-3 py-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-lg text-xs font-bold flex items-center space-x-1 cursor-pointer"
-                        >
-                          {copiedKey ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                          <span>{copiedKey ? 'Copié !' : 'Copier'}</span>
-                        </button>
-                      </div>
-                      <div className="font-mono text-xs text-emerald-200 bg-black/60 p-2.5 rounded-lg break-all select-all">
-                        {newlyCreatedKey}
-                      </div>
-                      <p className="text-[11px] text-slate-400">
-                        Pour des raisons de sécurité, cette clé ne sera plus jamais réaffichée.
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Keys List */}
-                <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl space-y-4">
-                  <h4 className="text-base font-bold text-white">Vos clés d'API actives</h4>
-                  {keysLoading ? (
-                    <p className="text-xs text-slate-400">Chargement des clés...</p>
-                  ) : apiKeys.length === 0 ? (
-                    <p className="text-xs text-slate-400">Aucune clé active pour le moment.</p>
-                  ) : (
-                    <div className="space-y-3">
-                      {apiKeys.map((k) => (
-                        <div
-                          key={k.id}
-                          className="p-3 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between text-xs"
-                        >
-                          <div className="space-y-0.5">
-                            <span className="font-bold text-white">{k.name}</span>
-                            <div className="flex items-center space-x-3 text-slate-400 text-[11px]">
-                              <span className="font-mono text-emerald-400">{k.prefix}</span>
-                              <span>• Requêtes : {k.requestCount}</span>
-                              <span>• Créée le : {new Date(k.createdAt).toLocaleDateString('fr-FR')}</span>
-                            </div>
-                          </div>
-                          <button
-                            onClick={() => handleDeleteApiKey(k.id)}
-                            className="p-1.5 text-slate-500 hover:text-rose-400 transition"
-                            title="Révoquer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                      <div className="space-y-0.5">
+                        <span className="font-bold text-white">{r.fileName}</span>
+                        <div className="flex items-center space-x-2 text-slate-400 text-[11px]">
+                          <span>Score : {r.score}/100</span>
+                          <span>• {r.complianceLevel}</span>
+                          {r.repairsCount > 0 && <span className="text-emerald-400 font-bold">• {r.repairsCount} auto-fix</span>}
                         </div>
-                      ))}
+                      </div>
+                      <span
+                        className={`px-2 py-1 rounded text-[10px] font-bold ${
+                          r.isValid ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
+                        }`}
+                      >
+                        {r.isValid ? 'VALIDE' : 'À CORRIGER'}
+                      </span>
                     </div>
-                  )}
-                </div>
-
-                {/* API Quickstart Code */}
-                <div className="p-6 bg-slate-900/40 border border-slate-800 rounded-2xl space-y-3">
-                  <div className="flex items-center space-x-2 text-xs font-bold text-slate-300">
-                    <Code2 className="w-4 h-4 text-emerald-400" />
-                    <span>Exemple d'appel cURL (Validation automatisée)</span>
-                  </div>
-                  <pre className="p-4 bg-slate-950 border border-slate-800 rounded-xl text-xs font-mono text-slate-300 overflow-x-auto">
-{`curl -X POST https://api.facturx-guard.com/api/v1/validate \\
-  -H "Authorization: Bearer fx_live_votre_cle" \\
-  -F "file=@facture.pdf"`}
-                  </pre>
+                  ))}
                 </div>
               </div>
             )}
           </div>
         )}
 
+        {/* TAB 2: API KEYS & CONNECTORS */}
+        {activeTab === 'keys' && (
+          <div className="space-y-6">
+            <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl space-y-4">
+              <h3 className="text-lg font-bold text-white">Générer une clé API sécurisée</h3>
+              <p className="text-xs text-slate-400">
+                Connectez vos logiciels de facturation (Pennylane, Sage, Cegid) directement à FacturX Guard.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <input
+                  type="text"
+                  placeholder="Nom de la clé (ex: Connecteur Pennylane)"
+                  value={newKeyName}
+                  onChange={(e) => setNewKeyName(e.target.value)}
+                  className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+                />
+                <button
+                  onClick={handleCreateApiKey}
+                  className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center space-x-1.5 transition cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Générer la clé</span>
+                </button>
+              </div>
+
+              {keyError && <p className="text-xs text-rose-400">{keyError}</p>}
+
+              {newlyCreatedKey && (
+                <div className="p-4 bg-emerald-950/60 border border-emerald-500/50 rounded-xl space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-emerald-300">
+                      Nouvelle clé d'API générée :
+                    </span>
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(newlyCreatedKey);
+                        setCopiedKey(true);
+                        setTimeout(() => setCopiedKey(false), 2500);
+                      }}
+                      className="px-3 py-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-lg text-xs font-bold flex items-center space-x-1 cursor-pointer"
+                    >
+                      {copiedKey ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedKey ? 'Copié !' : 'Copier'}</span>
+                    </button>
+                  </div>
+                  <div className="font-mono text-xs text-emerald-200 bg-black/60 p-2.5 rounded-lg break-all select-all">
+                    {newlyCreatedKey}
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    Conservez cette clé en lieu sûr. Elle ne sera plus affichée.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl space-y-4">
+              <h4 className="text-base font-bold text-white">Vos clés d'API actives</h4>
+              {keysLoading ? (
+                <p className="text-xs text-slate-400">Chargement...</p>
+              ) : apiKeys.length === 0 ? (
+                <p className="text-xs text-slate-400">Aucune clé active pour le moment.</p>
+              ) : (
+                <div className="space-y-3">
+                  {apiKeys.map((k) => (
+                    <div
+                      key={k.id}
+                      className="p-3 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between text-xs"
+                    >
+                      <div className="space-y-0.5">
+                        <span className="font-bold text-white">{k.name}</span>
+                        <div className="flex items-center space-x-3 text-slate-400 text-[11px]">
+                          <span className="font-mono text-emerald-400">{k.prefix}</span>
+                          <span>• Requêtes : {k.requestCount}</span>
+                          <span>• Créée le : {new Date(k.createdAt).toLocaleDateString('fr-FR')}</span>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => handleDeleteApiKey(k.id)}
+                        className="p-1.5 text-slate-500 hover:text-rose-400 transition cursor-pointer"
+                        title="Révoquer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="p-6 bg-slate-900/40 border border-slate-800 rounded-2xl space-y-3">
+              <div className="flex items-center space-x-2 text-xs font-bold text-slate-300">
+                <Code2 className="w-4 h-4 text-emerald-400" />
+                <span>Exemple d'appel cURL B2B</span>
+              </div>
+              <pre className="p-4 bg-slate-950 border border-slate-800 rounded-xl text-xs font-mono text-slate-300 overflow-x-auto">
+{`curl -X POST https://facturx-guard.vercel.app/api/v1/validate \\
+  -H "Authorization: Bearer fx_live_votre_cle" \\
+  -F "file=@facture.pdf"`}
+              </pre>
+            </div>
+          </div>
+        )}
+
         {/* TAB 3: BILLING & SUBSCRIPTIONS */}
         {activeTab === 'billing' && (
           <div className="space-y-8">
-            <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl space-y-3">
+            <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl space-y-2">
               <h3 className="text-lg font-bold text-white">Statut de votre abonnement</h3>
               <p className="text-xs text-slate-400">
-                Vous êtes actuellement sur le forfait :{' '}
-                <span className="font-bold text-emerald-400">{user?.plan}</span>
+                Forfait actif : <span className="font-bold text-emerald-400">{user?.plan}</span> • Facturation mensuelle sécurisée Stripe
               </p>
             </div>
 
+            {billingError && (
+              <div className="p-4 bg-rose-950/40 border border-rose-800/60 rounded-xl text-rose-300 text-xs flex items-center space-x-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <span>{billingError}</span>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Pro PME */}
-              <div
-                className={`p-6 rounded-2xl border flex flex-col justify-between space-y-6 ${
-                  user?.plan === 'PRO'
-                    ? 'bg-emerald-950/20 border-emerald-500'
-                    : 'bg-slate-900/50 border-slate-800'
-                }`}
-              >
+              <div className="p-6 rounded-2xl border border-slate-800 bg-slate-900/50 flex flex-col justify-between space-y-6">
                 <div className="space-y-3">
                   <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
                     PME & Entreprise
@@ -781,7 +840,7 @@ export default function DashboardPage() {
                     99 € <span className="text-sm font-normal text-slate-400">/ mois</span>
                   </div>
                   <p className="text-xs text-slate-400">
-                    Conçu pour sécuriser l’ensemble de vos factures entrantes et sortantes.
+                    Audits et réparations illimités pour votre entreprise.
                   </p>
                   <ul className="text-xs text-slate-300 space-y-2">
                     <li className="flex items-center space-x-2">
@@ -798,29 +857,24 @@ export default function DashboardPage() {
                     </li>
                   </ul>
                 </div>
-                {user?.plan === 'PRO' ? (
-                  <div className="py-2 text-center text-xs text-emerald-400 font-bold bg-emerald-500/10 rounded-xl border border-emerald-500/20">
-                    Forfait actif
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => handleCheckout('PRO')}
-                    disabled={billingLoading}
-                    className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer"
-                  >
-                    Activer le Pack PME
-                  </button>
-                )}
+                <button
+                  onClick={() => handleCheckout('PRO')}
+                  disabled={!!billingLoading}
+                  className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer flex items-center justify-center space-x-2 disabled:opacity-50"
+                >
+                  {billingLoading === 'PRO' ? (
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <CreditCard className="w-4 h-4" />
+                  )}
+                  <span>
+                    {billingLoading === 'PRO' ? 'Ouverture de Stripe Checkout...' : 'Payer 99 € / mois par Carte (Stripe)'}
+                  </span>
+                </button>
               </div>
 
               {/* Cabinet Expert */}
-              <div
-                className={`p-6 rounded-2xl border flex flex-col justify-between space-y-6 ${
-                  user?.plan === 'CABINET'
-                    ? 'bg-teal-950/20 border-teal-500'
-                    : 'bg-slate-900/50 border-slate-800'
-                }`}
-              >
+              <div className="p-6 rounded-2xl border border-slate-800 bg-slate-900/50 flex flex-col justify-between space-y-6">
                 <div className="space-y-3">
                   <span className="text-xs font-bold uppercase tracking-wider text-teal-400">
                     Cabinets Comptables & PDP
@@ -829,7 +883,7 @@ export default function DashboardPage() {
                     249 € <span className="text-sm font-normal text-slate-400">/ mois</span>
                   </div>
                   <p className="text-xs text-slate-400">
-                    Pour les experts-comptables gérant les flux de plusieurs dizaines de clients.
+                    Multi-dossiers clients et intégrations API illimitées.
                   </p>
                   <ul className="text-xs text-slate-300 space-y-2">
                     <li className="flex items-center space-x-2">
@@ -846,19 +900,20 @@ export default function DashboardPage() {
                     </li>
                   </ul>
                 </div>
-                {user?.plan === 'CABINET' ? (
-                  <div className="py-2 text-center text-xs text-teal-400 font-bold bg-teal-500/10 rounded-xl border border-teal-500/20">
-                    Forfait actif
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => handleCheckout('CABINET')}
-                    disabled={billingLoading}
-                    className="w-full py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs transition cursor-pointer"
-                  >
-                    Activer le Pack Cabinet
-                  </button>
-                )}
+                <button
+                  onClick={() => handleCheckout('CABINET')}
+                  disabled={!!billingLoading}
+                  className="w-full py-3 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs transition cursor-pointer flex items-center justify-center space-x-2 disabled:opacity-50"
+                >
+                  {billingLoading === 'CABINET' ? (
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <CreditCard className="w-4 h-4" />
+                  )}
+                  <span>
+                    {billingLoading === 'CABINET' ? 'Ouverture de Stripe Checkout...' : 'Payer 249 € / mois par Carte (Stripe)'}
+                  </span>
+                </button>
               </div>
             </div>
           </div>

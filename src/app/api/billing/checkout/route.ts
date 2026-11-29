@@ -3,6 +3,9 @@ import { getCurrentUserFromRequest } from '@/lib/auth/session';
 import { stripe, PLANS } from '@/lib/stripe/client';
 import { db } from '@/lib/auth/db';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 export async function POST(req: NextRequest) {
   try {
     const user = getCurrentUserFromRequest(req);
@@ -23,25 +26,29 @@ export async function POST(req: NextRequest) {
       process.env.APP_URL ||
       (host ? `${protocol}://${host}` : 'https://facturx-guard.vercel.app');
 
-    // If Stripe is configured with a real live/test key, use Stripe Checkout
-    if (stripe && process.env.STRIPE_SECRET_KEY && process.env.STRIPE_SECRET_KEY.startsWith('sk_')) {
-      // Find or create customer
+    const stripeKey = process.env.STRIPE_SECRET_KEY || '';
+
+    // If Stripe is configured, create real Stripe Checkout Session
+    if (stripe && stripeKey && stripeKey.startsWith('sk_')) {
       let customerId = user.stripeCustomerId;
       if (!customerId) {
-        const customer = await stripe.customers.create({
-          email: user.email,
-          name: user.companyName,
-          metadata: { userId: user.id },
-        });
-        customerId = customer.id;
-        db.updateUser(user.id, { stripeCustomerId: customerId });
+        try {
+          const customer = await stripe.customers.create({
+            email: user.email,
+            name: user.companyName,
+            metadata: { userId: user.id },
+          });
+          customerId = customer.id;
+          db.updateUser(user.id, { stripeCustomerId: customerId });
+        } catch (e: any) {
+          console.warn('Customer creation fallback:', e.message);
+        }
       }
 
       const session = await stripe.checkout.sessions.create({
-        customer: customerId,
-        payment_method_types: ['card', 'sepa_debit'],
-        billing_address_collection: 'required',
-        tax_id_collection: { enabled: true },
+        customer: customerId || undefined,
+        customer_email: customerId ? undefined : user.email,
+        payment_method_types: ['card'],
         line_items: [
           {
             price_data: {
@@ -50,7 +57,7 @@ export async function POST(req: NextRequest) {
                 name: `FacturX Guard - ${PLANS[plan].name}`,
                 description: 'Abonnement B2B mensuel pour la conformité Factur-X 2026',
               },
-              unit_amount: PLANS[plan].priceEur * 100, // cents
+              unit_amount: PLANS[plan].priceEur * 100, // cents (9900 or 24900)
               recurring: { interval: 'month' },
             },
             quantity: 1,
@@ -68,15 +75,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ url: session.url });
     }
 
-    // Seamless Dev / Fast-Onboarding Mode:
-    // If Stripe keys are not yet pasted, instantly upgrade the user account to unlock the full SaaS experience
-    db.updateUser(user.id, { plan });
-    return NextResponse.json({
-      url: `${appUrl}/dashboard?upgraded=true&mode=demo_instant`,
-      message: `Votre compte a été activé sur le forfait ${PLANS[plan].name} !`,
-    });
+    // If Stripe keys are not yet deployed in Vercel
+    return NextResponse.json(
+      {
+        error:
+          'La clé secrète STRIPE_SECRET_KEY n’est pas encore active sur Vercel. Ajoutez STRIPE_SECRET_KEY dans Vercel (Settings > Environment Variables) puis faites un "Redeploy" pour activer la page de paiement par carte bancaire.',
+      },
+      { status: 400 }
+    );
   } catch (err: any) {
     console.error('Stripe checkout error:', err);
-    return NextResponse.json({ error: err.message || 'Erreur lors de la création du paiement.' }, { status: 500 });
+    return NextResponse.json({ error: err.message || 'Erreur lors de la création du paiement Stripe.' }, { status: 500 });
   }
 }
