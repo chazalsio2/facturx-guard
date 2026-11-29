@@ -253,6 +253,40 @@ export default function DashboardPage() {
     }
   };
 
+  const handleLoadSampleBatch = async () => {
+    setBatchLoading(true);
+    setBatchResults(null);
+    try {
+      const sampleNames = [
+        '01_Facture_Cabinet_Dupont_Conforme.xml',
+        '02_Facture_BioPharm_Sante_Conforme.xml',
+        '03_Facture_NovaTech_SaaS_Conforme.xml',
+        '04_Facture_Anomalie_TVA_A_Reparer.xml',
+        '05_Facture_Logistique_Hybride_FacturX.pdf',
+      ];
+
+      const files: File[] = [];
+      for (const name of sampleNames) {
+        const res = await fetch(`/factures_de_test/${name}`);
+        const blob = await res.blob();
+        files.push(new File([blob], name, { type: name.endsWith('.pdf') ? 'application/pdf' : 'application/xml' }));
+      }
+
+      setBatchFiles(files);
+      const formData = new FormData();
+      files.forEach((f) => formData.append('files', f));
+      formData.append('autoFix', 'true');
+
+      const res = await fetch('/api/batch', { method: 'POST', body: formData });
+      const data = await res.json();
+      setBatchResults(data);
+    } catch (err: any) {
+      alert('Erreur lors du chargement du lot de démonstration.');
+    } finally {
+      setBatchLoading(false);
+    }
+  };
+
   // --- Save / Delete Invoice Handlers ---
   const handleSaveCurrentInvoice = async () => {
     if (!report?.invoiceData) return;
@@ -863,6 +897,41 @@ export default function DashboardPage() {
         {/* TAB BATCH AUDIT */}
         {activeTab === 'batch' && (
           <div className="space-y-6">
+            {/* Quick Demo Batch Bar */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 bg-slate-900/70 border border-slate-800 rounded-2xl">
+              <div className="flex items-center space-x-3">
+                <div className="p-2.5 bg-teal-500/10 text-teal-400 rounded-xl">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-white">Tester l'audit par lot en 1 clic</h4>
+                  <p className="text-xs text-slate-400">
+                    Charge 5 factures de test (4 XML dont 1 avec anomalie de TVA, et 1 PDF hybride).
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center space-x-2 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={handleLoadSampleBatch}
+                  disabled={batchLoading}
+                  className="px-4 py-2.5 bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs rounded-xl flex items-center justify-center space-x-2 transition cursor-pointer w-full sm:w-auto disabled:opacity-50"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>{batchLoading ? 'Analyse du lot en cours...' : 'Lancer le lot de 5 factures test'}</span>
+                </button>
+                <a
+                  href="/factures_de_test.zip"
+                  download="factures_de_test.zip"
+                  className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-semibold text-xs rounded-xl flex items-center justify-center space-x-1.5 transition whitespace-nowrap"
+                  title="Télécharger les 5 fichiers sur votre PC"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Télécharger ZIP (5 factures)</span>
+                </a>
+              </div>
+            </div>
+
             <div
               onClick={() => batchInputRef.current?.click()}
               className="border-2 border-dashed border-slate-700 hover:border-teal-500 rounded-2xl p-8 text-center cursor-pointer bg-slate-900/40 hover:bg-slate-900/70 transition"
