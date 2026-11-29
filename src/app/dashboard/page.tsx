@@ -33,6 +33,9 @@ import {
   Bookmark,
   FolderArchive,
   Save,
+  FileSpreadsheet,
+  Search,
+  Filter,
 } from 'lucide-react';
 import { ValidationReport } from '@/lib/facturx/types';
 
@@ -86,6 +89,8 @@ export default function DashboardPage() {
   // Saved Invoices state
   const [savedInvoices, setSavedInvoices] = useState<SavedInvoiceItem[]>([]);
   const [savedLoading, setSavedLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [scoreFilter, setScoreFilter] = useState<'ALL' | 'COMPLIANT' | 'WARNING'>('ALL');
 
   // Batch state
   const [batchFiles, setBatchFiles] = useState<File[]>([]);
@@ -350,6 +355,92 @@ export default function DashboardPage() {
     window.URL.revokeObjectURL(url);
   };
 
+  const filteredSavedInvoices = savedInvoices.filter((inv) => {
+    const q = searchQuery.toLowerCase().trim();
+    const matchesSearch =
+      !q ||
+      inv.fileName?.toLowerCase().includes(q) ||
+      inv.id?.toLowerCase().includes(q) ||
+      inv.complianceLevel?.toLowerCase().includes(q);
+
+    const matchesScore =
+      scoreFilter === 'ALL' ||
+      (scoreFilter === 'COMPLIANT' && inv.score >= 90) ||
+      (scoreFilter === 'WARNING' && inv.score < 90);
+
+    return matchesSearch && matchesScore;
+  });
+
+  const exportSavedInvoicesToCsv = () => {
+    if (!savedInvoices || savedInvoices.length === 0) return;
+
+    const headers = [
+      'Identifiant',
+      'Nom de fichier',
+      'Format',
+      'Score (/100)',
+      'Niveau de conformite',
+      'Montant Total TTC',
+      'Devise',
+      'Date archivage',
+    ];
+
+    const rows = filteredSavedInvoices.map((inv) => [
+      inv.id,
+      `"${(inv.fileName || '').replace(/"/g, '""')}"`,
+      inv.fileType || 'XML',
+      inv.score ?? 0,
+      `"${inv.complianceLevel || 'CONFORME'}"`,
+      (inv.grandTotal ?? 0).toFixed(2),
+      inv.currency || 'EUR',
+      inv.createdAt ? new Date(inv.createdAt).toISOString() : '',
+    ]);
+
+    const csvContent = '\uFEFF' + [headers.join(';'), ...rows.map((r: any[]) => r.join(';'))].join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `facturx_grand_livre_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+  };
+
+  const exportBatchToCsv = () => {
+    if (!batchResults || !Array.isArray(batchResults.results)) return;
+
+    const headers = [
+      'Nom de fichier',
+      'Statut',
+      'Score (/100)',
+      'Conformite',
+      'Nombre anomalies',
+      'Reparations appliquees',
+    ];
+
+    const rows = batchResults.results.map((res: any) => [
+      `"${(res.fileName || '').replace(/"/g, '""')}"`,
+      res.isValid ? 'CONFORME' : 'ANOMALIES',
+      res.score ?? 0,
+      `"${res.complianceLevel || ''}"`,
+      res.errors?.length || 0,
+      res.repairsCount || 0,
+    ]);
+
+    const csvContent = '\uFEFF' + [headers.join(';'), ...rows.map((r: any[]) => r.join(';'))].join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `facturx_audit_lot_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+  };
+
   // --- API Key Handlers ---
   const handleCreateApiKey = async () => {
     setKeyError(null);
@@ -473,6 +564,17 @@ export default function DashboardPage() {
                 ? 'Pack PME Pro'
                 : 'Compte Découverte'}
             </span>
+
+            <a
+              href="/Guide_Comptes_Test_FacturX_Guard.pdf"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[11px] font-semibold text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 px-2.5 py-1 rounded-lg border border-slate-700 flex items-center space-x-1.5 transition hidden md:flex"
+              title="Télécharger le guide officiel des 10 comptes et scénarios Factur-X"
+            >
+              <FileText className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Guide PDF 2026</span>
+            </a>
 
             <button
               onClick={handleLogout}
@@ -808,21 +910,83 @@ export default function DashboardPage() {
         {activeTab === 'saved' && (
           <div className="space-y-6">
             <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="text-lg font-bold text-white">Vos factures archivées & conformes</h3>
                   <p className="text-xs text-slate-400">
-                    Stockage sécurisé conforme RGPD. Vous pouvez télécharger ou supprimer vos factures à tout moment.
+                    Stockage sécurisé conforme RGPD. Vous pouvez télécharger ou exporter vos factures à tout moment.
                   </p>
                 </div>
-                <button
-                  onClick={fetchSavedInvoices}
-                  className="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-slate-400 hover:text-white transition"
-                  title="Actualiser"
-                >
-                  <RefreshCw className="w-4 h-4" />
-                </button>
+                <div className="flex items-center space-x-2">
+                  {savedInvoices.length > 0 && (
+                    <button
+                      onClick={exportSavedInvoicesToCsv}
+                      className="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition cursor-pointer"
+                      title="Télécharger l'historique complet au format CSV / Excel"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                      <span>Export Grand Livre (.CSV)</span>
+                    </button>
+                  )}
+                  <button
+                    onClick={fetchSavedInvoices}
+                    className="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-slate-400 hover:text-white transition cursor-pointer"
+                    title="Actualiser la liste"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
+
+              {savedInvoices.length > 0 && (
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-slate-800/80">
+                  <div className="relative flex-1">
+                    <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Rechercher par nom de fichier, numéro ou statut..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <div className="flex items-center space-x-1.5 text-xs">
+                    <span className="text-slate-500 text-[11px] mr-1 flex items-center">
+                      <Filter className="w-3 h-3 mr-1" /> Filtre :
+                    </span>
+                    <button
+                      onClick={() => setScoreFilter('ALL')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                        scoreFilter === 'ALL'
+                          ? 'bg-emerald-500 text-slate-950'
+                          : 'bg-slate-800 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      Toutes ({savedInvoices.length})
+                    </button>
+                    <button
+                      onClick={() => setScoreFilter('COMPLIANT')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                        scoreFilter === 'COMPLIANT'
+                          ? 'bg-emerald-500 text-slate-950'
+                          : 'bg-slate-800 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      Conformes ({savedInvoices.filter((i) => i.score >= 90).length})
+                    </button>
+                    <button
+                      onClick={() => setScoreFilter('WARNING')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                        scoreFilter === 'WARNING'
+                          ? 'bg-emerald-500 text-slate-950'
+                          : 'bg-slate-800 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      À corriger ({savedInvoices.filter((i) => i.score < 90).length})
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {savedLoading ? (
                 <div className="p-8 text-center text-xs text-slate-400 flex items-center justify-center space-x-2">
@@ -843,9 +1007,22 @@ export default function DashboardPage() {
                     Lancer un audit
                   </button>
                 </div>
+              ) : filteredSavedInvoices.length === 0 ? (
+                <div className="p-8 border border-slate-800/60 rounded-xl text-center space-y-2 bg-slate-950/30">
+                  <p className="text-xs text-slate-400">Aucune facture ne correspond à vos filtres actuels.</p>
+                  <button
+                    onClick={() => {
+                      setSearchQuery('');
+                      setScoreFilter('ALL');
+                    }}
+                    className="text-xs text-emerald-400 hover:underline cursor-pointer"
+                  >
+                    Réinitialiser les filtres
+                  </button>
+                </div>
               ) : (
                 <div className="space-y-3">
-                  {savedInvoices.map((inv) => (
+                  {filteredSavedInvoices.map((inv) => (
                     <div
                       key={inv.id}
                       className="p-4 bg-slate-950 border border-slate-800 hover:border-slate-700 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs transition"
@@ -994,16 +1171,27 @@ export default function DashboardPage() {
 
             {batchResults && Array.isArray(batchResults.results) && (
               <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 space-y-6">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-800 pb-4 gap-3">
                   <div>
                     <h3 className="text-xl font-bold text-white">Rapport global du lot</h3>
                     <p className="text-xs text-slate-400">
                       {batchResults.filesProcessed} document(s) audité(s) • Moyenne de conformité : {batchResults.averageScore}/100
                     </p>
                   </div>
-                  <div className="text-right">
-                    <span className="text-xs text-slate-400 uppercase font-bold">Erreurs totales</span>
-                    <div className="text-2xl font-black text-rose-400">{batchResults.totalErrors}</div>
+                  <div className="flex items-center space-x-4">
+                    <button
+                      type="button"
+                      onClick={exportBatchToCsv}
+                      className="px-3 py-1.5 bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 border border-teal-500/30 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition cursor-pointer"
+                      title="Télécharger la synthèse du lot au format CSV"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                      <span>Export Synthèse (.CSV)</span>
+                    </button>
+                    <div className="text-right border-l border-slate-800 pl-4">
+                      <span className="text-xs text-slate-400 uppercase font-bold">Erreurs</span>
+                      <div className="text-xl font-black text-rose-400">{batchResults.totalErrors}</div>
+                    </div>
                   </div>
                 </div>
 
