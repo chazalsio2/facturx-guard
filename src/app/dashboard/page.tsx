@@ -365,10 +365,16 @@ export default function DashboardPage() {
     }
   };
 
-  if (loadingUser) {
+  if (loadingUser || !user) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400">
-        <RefreshCw className="w-8 h-8 animate-spin text-emerald-400" />
+      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center space-y-4">
+        <div className="p-3 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-2xl animate-pulse">
+          <ShieldCheck className="w-8 h-8 text-white" />
+        </div>
+        <div className="flex items-center space-x-2 text-slate-400 text-sm font-medium">
+          <RefreshCw className="w-4 h-4 animate-spin text-emerald-400" />
+          <span>Vérification sécurisée de la session...</span>
+        </div>
       </div>
     );
   }

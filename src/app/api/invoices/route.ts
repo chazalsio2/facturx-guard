@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUserFromRequest } from '@/lib/auth/session';
 import { db, SavedInvoice } from '@/lib/auth/db';
+import { sanitizeFileName, sanitizeXmlString, MAX_XML_STRING_LENGTH } from '@/lib/security/sanitize';
 import crypto from 'crypto';
 
 export const runtime = 'nodejs';
@@ -30,16 +31,30 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Nom de fichier requis.' }, { status: 400 });
     }
 
+    const cleanFileName = sanitizeFileName(fileName);
+    let cleanXml: string | undefined = undefined;
+
+    if (xmlContent) {
+      if (typeof xmlContent !== 'string' || xmlContent.length > MAX_XML_STRING_LENGTH) {
+        return NextResponse.json({ error: 'Contenu XML trop volumineux ou invalide.' }, { status: 400 });
+      }
+      try {
+        cleanXml = sanitizeXmlString(xmlContent);
+      } catch (err: any) {
+        return NextResponse.json({ error: err.message }, { status: 400 });
+      }
+    }
+
     const newInvoice: SavedInvoice = {
       id: crypto.randomUUID(),
       userId: user.id,
-      fileName,
-      fileType: fileType || 'XML',
-      score: score !== undefined ? score : 100,
+      fileName: cleanFileName,
+      fileType: fileType === 'PDF' ? 'PDF' : 'XML',
+      score: typeof score === 'number' && score >= 0 && score <= 100 ? score : 100,
       complianceLevel: complianceLevel || 'TOTALEMENT_CONFORME',
-      grandTotal: grandTotal || 0,
-      currency: currency || 'EUR',
-      xmlContent: xmlContent || undefined,
+      grandTotal: typeof grandTotal === 'number' ? grandTotal : 0,
+      currency: typeof currency === 'string' && currency.length === 3 ? currency.toUpperCase() : 'EUR',
+      xmlContent: cleanXml,
       createdAt: new Date().toISOString(),
     };
 
