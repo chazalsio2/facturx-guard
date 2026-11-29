@@ -280,7 +280,7 @@ export default function DashboardPage() {
       <header className="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <Link href="/" className="flex items-center space-x-2">
+            <Link href="/dashboard" className="flex items-center space-x-2">
               <div className="p-2 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-xl text-slate-950">
                 <ShieldCheck className="w-5 h-5 text-white" />
               </div>
@@ -291,6 +291,12 @@ export default function DashboardPage() {
             <span className="text-xs text-slate-400 font-medium truncate max-w-xs sm:max-w-md">
               {user?.companyName} ({user?.email})
             </span>
+            <Link
+              href="/"
+              className="text-[11px] text-slate-500 hover:text-slate-300 ml-2 border border-slate-800 px-2 py-0.5 rounded transition hidden sm:inline-block"
+            >
+              Voir site public
+            </Link>
           </div>
 
           <div className="flex items-center space-x-4">

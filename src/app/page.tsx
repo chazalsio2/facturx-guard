@@ -23,6 +23,7 @@ import {
 import { ValidationReport } from '@/lib/facturx/types';
 
 export default function HomePage() {
+  const [currentUser, setCurrentUser] = useState<any>(null);
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState<ValidationReport | null>(null);
@@ -31,6 +32,17 @@ export default function HomePage() {
   const [repairSuccess, setRepairSuccess] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    fetch('/api/auth/me')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.authenticated && data.user) {
+          setCurrentUser(data.user);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleFileUpload = async (uploadedFile: File) => {
     setLoading(true);
@@ -146,20 +158,32 @@ export default function HomePage() {
             <a href="#pricing" className="text-sm text-slate-300 hover:text-white transition">
               Tarifs Cabinet & Entreprise
             </a>
-            <div className="flex items-center space-x-3">
-              <a
-                href="/auth/login"
-                className="text-xs font-semibold text-slate-300 hover:text-white px-3 py-1.5 rounded-lg hover:bg-slate-800 transition"
-              >
-                Connexion
-              </a>
-              <a
-                href="/auth/register"
-                className="text-xs font-bold text-slate-950 bg-emerald-400 hover:bg-emerald-300 px-3.5 py-1.5 rounded-lg shadow-md transition"
-              >
-                Créer un compte
-              </a>
-            </div>
+            {currentUser ? (
+              <div className="flex items-center space-x-3">
+                <a
+                  href="/dashboard"
+                  className="text-xs font-bold text-slate-950 bg-emerald-400 hover:bg-emerald-300 px-3.5 py-1.5 rounded-lg shadow-md transition flex items-center space-x-1.5"
+                >
+                  <span>Mon Espace ({currentUser.companyName})</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            ) : (
+              <div className="flex items-center space-x-3">
+                <a
+                  href="/auth/login"
+                  className="text-xs font-semibold text-slate-300 hover:text-white px-3 py-1.5 rounded-lg hover:bg-slate-800 transition"
+                >
+                  Connexion
+                </a>
+                <a
+                  href="/auth/register"
+                  className="text-xs font-bold text-slate-950 bg-emerald-400 hover:bg-emerald-300 px-3.5 py-1.5 rounded-lg shadow-md transition"
+                >
+                  Créer un compte
+                </a>
+              </div>
+            )}
           </nav>
         </div>
       </header>
