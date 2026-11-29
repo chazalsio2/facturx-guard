@@ -45,15 +45,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const normalizedCategory: FeedbackRecord['category'] =
+      category === 'IMPROVEMENT' || category === 'AMELIORATION'
+        ? 'AMELIORATION'
+        : category === 'BUG'
+        ? 'BUG'
+        : category === 'OTHER' || category === 'AUTRE'
+        ? 'AUTRE'
+        : 'FEATURE';
+
     const feedback: FeedbackRecord = {
       id: `fb-${crypto.randomUUID()}`,
       userId: user.id,
       userEmail: user.email,
       companyName: user.companyName,
       title: title.trim(),
-      category: ['FEATURE', 'AMELIORATION', 'BUG', 'AUTRE'].includes(category)
-        ? category
-        : 'FEATURE',
+      category: normalizedCategory,
       message: message.trim(),
       status: 'NOUVEAU',
       createdAt: new Date().toISOString(),

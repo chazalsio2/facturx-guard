@@ -663,6 +663,39 @@ export default function DashboardPage() {
     }
   };
 
+  const handleExportRgpdData = async () => {
+    try {
+      const res = await fetch('/api/auth/me?export=true');
+      if (!res.ok) throw new Error('Erreur lors de l’export');
+      const data = await res.json();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `facturx_rgpd_export_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+    } catch (e: any) {
+      alert(e.message || 'Impossible d’exporter vos données.');
+    }
+  };
+
+  const handleDeleteAccountRgpd = async () => {
+    const confirmation = prompt(
+      'ATTENTION : Cette action est irréversible (Conformité RGPD Art. 17).\nToutes vos factures, clés API et données d’audit seront définitivement supprimées.\n\nPour confirmer, tapez "SUPPRIMER" ci-dessous :'
+    );
+    if (confirmation !== 'SUPPRIMER') return;
+
+    try {
+      const res = await fetch('/api/auth/me', { method: 'DELETE' });
+      if (!res.ok) throw new Error('Erreur lors de la suppression du compte');
+      alert('Votre compte a été supprimé conformément au RGPD. Vous allez être redirigé vers l’accueil.');
+      window.location.href = '/';
+    } catch (e: any) {
+      alert(e.message || 'Erreur lors de la suppression.');
+    }
+  };
+
   if (loadingUser || !user) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center space-y-4">
@@ -1830,6 +1863,69 @@ export default function DashboardPage() {
                     </span>
                   </button>
                 )}
+              </div>
+            </div>
+
+            {/* RGPD & Data Rights Section */}
+            <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-4">
+                <div className="flex items-center space-x-2.5">
+                  <div className="p-2 bg-emerald-500/10 rounded-xl text-emerald-400 border border-emerald-500/20">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-white">Gestion de vos données personnelles & RGPD</h4>
+                    <p className="text-xs text-slate-400">Vos droits garantis par le Règlement Européen UE 2016/679</p>
+                  </div>
+                </div>
+                <Link
+                  href="/rgpd"
+                  target="_blank"
+                  className="text-xs text-emerald-400 hover:underline flex items-center space-x-1"
+                >
+                  <span>Lire la politique complète</span>
+                  <ExternalLink className="w-3 h-3" />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-4 bg-slate-950 border border-slate-800/80 rounded-xl space-y-3">
+                  <div className="space-y-1">
+                    <span className="text-xs font-bold text-white flex items-center space-x-1.5">
+                      <Download className="w-4 h-4 text-emerald-400" />
+                      <span>Portabilité des données (Art. 20)</span>
+                    </span>
+                    <p className="text-[11px] text-slate-400">
+                      Téléchargez une copie intégrale de vos informations de compte, factures et clés API au format JSON structuré.
+                    </p>
+                  </div>
+                  <button
+                    onClick={handleExportRgpdData}
+                    className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition flex items-center space-x-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Exporter mes données JSON</span>
+                  </button>
+                </div>
+
+                <div className="p-4 bg-slate-950 border border-slate-800/80 rounded-xl space-y-3">
+                  <div className="space-y-1">
+                    <span className="text-xs font-bold text-rose-300 flex items-center space-x-1.5">
+                      <Trash2 className="w-4 h-4 text-rose-400" />
+                      <span>Droit à l'effacement (Art. 17)</span>
+                    </span>
+                    <p className="text-[11px] text-slate-400">
+                      Supprimez définitivement votre compte, vos factures sauvegardées et toutes vos données associées de nos serveurs.
+                    </p>
+                  </div>
+                  <button
+                    onClick={handleDeleteAccountRgpd}
+                    className="px-3.5 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-semibold transition flex items-center space-x-1.5 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Supprimer mon compte définitivement</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
+import Link from 'next/link';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -845,6 +846,15 @@ export default function HomePage() {
         <p className="text-[11px] text-slate-600">
           Sécurité renforcée : Chiffrement TLS 1.3, contrôles stricts anti-XXE, analyse éphémère in-memory.
         </p>
+        <div className="pt-2 flex items-center justify-center space-x-4 text-xs">
+          <Link href="/rgpd" className="text-slate-400 hover:text-emerald-400 transition underline">
+            Politique de Confidentialité & RGPD
+          </Link>
+          <span className="text-slate-700">•</span>
+          <Link href="/auth/login" className="text-slate-400 hover:text-white transition">
+            Espace Connexion
+          </Link>
+        </div>
       </footer>
     </div>
   );

@@ -134,6 +134,22 @@ export default function RegisterPage() {
               </div>
             </div>
 
+            <div className="flex items-start space-x-2 pt-1">
+              <input
+                id="rgpdConsent"
+                type="checkbox"
+                required
+                className="mt-0.5 rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-emerald-400 cursor-pointer"
+              />
+              <label htmlFor="rgpdConsent" className="text-[11px] text-slate-400 leading-tight cursor-pointer">
+                J’accepte le traitement de mes données conformément à la{' '}
+                <Link href="/rgpd" target="_blank" className="text-emerald-400 hover:underline font-medium">
+                  Politique de Confidentialité RGPD
+                </Link>{' '}
+                (hébergement UE souverain, aucune revente de données).
+              </label>
+            </div>
+
             <button
               type="submit"
               disabled={loading}

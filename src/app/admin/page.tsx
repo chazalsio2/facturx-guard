@@ -72,7 +72,10 @@ export default function AdminDashboardPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        setActionSuccess(data.message);
+        setActionSuccess(data.message || `Abonnement mis à jour vers ${newPlan} avec succès !`);
+        setUsers((prev) =>
+          prev.map((u) => (u.id === userId ? { ...u, plan: newPlan } : u))
+        );
         fetchAdminData();
       } else {
         alert(data.error || 'Erreur lors de la mise à jour.');
@@ -296,16 +299,47 @@ export default function AdminDashboardPage() {
                       </td>
                       <td className="py-3 px-3 text-center text-slate-400">{u.auditsCount || 0}</td>
                       <td className="py-3 px-4 text-right">
-                        <select
-                          value={u.plan}
-                          disabled={updatingUser === u.id}
-                          onChange={(e) => handleUpdatePlan(u.id, e.target.value as any)}
-                          className="bg-slate-950 border border-slate-800 hover:border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-300 focus:outline-none focus:border-emerald-500 cursor-pointer disabled:opacity-50"
-                        >
-                          <option value="FREE">Passer en FREE (0 €)</option>
-                          <option value="PRO">Passer en PRO (99 €/m)</option>
-                          <option value="CABINET">Passer en CABINET (249 €/m)</option>
-                        </select>
+                        <div className="inline-flex items-center space-x-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                          <button
+                            type="button"
+                            disabled={updatingUser === u.id || u.plan === 'FREE'}
+                            onClick={() => handleUpdatePlan(u.id, 'FREE')}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer disabled:opacity-50 ${
+                              u.plan === 'FREE'
+                                ? 'bg-slate-800 text-white'
+                                : 'text-slate-400 hover:text-white hover:bg-slate-900'
+                            }`}
+                            title="Passer en formule Gratuite"
+                          >
+                            Gratuit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={updatingUser === u.id || u.plan === 'PRO'}
+                            onClick={() => handleUpdatePlan(u.id, 'PRO')}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer disabled:opacity-50 ${
+                              u.plan === 'PRO'
+                                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                                : 'text-slate-400 hover:text-emerald-400 hover:bg-slate-900'
+                            }`}
+                            title="Passer en formule PME Pro (99 €/m)"
+                          >
+                            Pro 99€
+                          </button>
+                          <button
+                            type="button"
+                            disabled={updatingUser === u.id || u.plan === 'CABINET'}
+                            onClick={() => handleUpdatePlan(u.id, 'CABINET')}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer disabled:opacity-50 ${
+                              u.plan === 'CABINET'
+                                ? 'bg-teal-500/20 text-teal-400 border border-teal-500/40'
+                                : 'text-slate-400 hover:text-teal-400 hover:bg-slate-900'
+                            }`}
+                            title="Passer en formule Cabinet Expert (249 €/m)"
+                          >
+                            Cabinet 249€
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

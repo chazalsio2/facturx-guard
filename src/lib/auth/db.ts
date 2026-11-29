@@ -149,22 +149,42 @@ function initDb(): DatabaseSchema {
   return initialDb;
 }
 
-let dbCache: DatabaseSchema | null = null;
+const globalForDb = globalThis as unknown as {
+  facturxDb?: DatabaseSchema;
+  facturxMtime?: number;
+};
 
 function getDb(): DatabaseSchema {
-  if (!dbCache) {
-    dbCache = initDb();
+  try {
+    if (fs.existsSync(DB_FILE)) {
+      const stat = fs.statSync(DB_FILE);
+      if (!globalForDb.facturxDb || stat.mtimeMs > (globalForDb.facturxMtime || 0)) {
+        const content = fs.readFileSync(DB_FILE, 'utf-8');
+        const parsed = JSON.parse(content);
+        globalForDb.facturxDb = seedDefaults(parsed);
+        globalForDb.facturxMtime = stat.mtimeMs;
+      }
+    }
+  } catch (err) {
+    // fallback to in-memory
   }
-  return dbCache;
+
+  if (!globalForDb.facturxDb) {
+    globalForDb.facturxDb = initDb();
+    globalForDb.facturxMtime = Date.now();
+  }
+
+  return globalForDb.facturxDb;
 }
 
 function persistDb(): void {
-  if (dbCache) {
+  if (globalForDb.facturxDb) {
     try {
       if (!fs.existsSync(DB_DIR)) {
         fs.mkdirSync(DB_DIR, { recursive: true });
       }
-      fs.writeFileSync(DB_FILE, JSON.stringify(dbCache, null, 2), 'utf-8');
+      fs.writeFileSync(DB_FILE, JSON.stringify(globalForDb.facturxDb, null, 2), 'utf-8');
+      globalForDb.facturxMtime = Date.now();
     } catch (err) {
       // Kept in memory safely
     }
@@ -318,5 +338,72 @@ export const db = {
     db.feedbacks[id]!.status = status;
     persistDb();
     return db.feedbacks[id] ?? null;
+  },
+
+  // RGPD - Droit à l'effacement (Article 17) & Portabilité (Article 20)
+  deleteUser(id: string): boolean {
+    const dbInstance = getDb();
+    const user = dbInstance.users[id];
+    if (!user) return false;
+
+    delete dbInstance.users[id];
+    const normalized = user.email.toLowerCase().trim();
+    if (dbInstance.usersByEmail[normalized] === id) {
+      delete dbInstance.usersByEmail[normalized];
+    }
+
+    for (const keyId of Object.keys(dbInstance.apiKeys)) {
+      if (dbInstance.apiKeys[keyId]?.userId === id) {
+        const hash = dbInstance.apiKeys[keyId]?.keyHash;
+        if (hash) delete dbInstance.apiKeysByHash[hash];
+        delete dbInstance.apiKeys[keyId];
+      }
+    }
+
+    for (const invId of Object.keys(dbInstance.savedInvoices)) {
+      if (dbInstance.savedInvoices[invId]?.userId === id) {
+        delete dbInstance.savedInvoices[invId];
+      }
+    }
+
+    if (dbInstance.feedbacks) {
+      for (const fbId of Object.keys(dbInstance.feedbacks)) {
+        if (dbInstance.feedbacks[fbId]?.userId === id) {
+          delete dbInstance.feedbacks[fbId];
+        }
+      }
+    }
+
+    persistDb();
+    return true;
+  },
+
+  exportUserData(id: string): any {
+    const dbInstance = getDb();
+    const user = dbInstance.users[id];
+    if (!user) return null;
+
+    const invoices = Object.values(dbInstance.savedInvoices).filter((inv) => inv.userId === id);
+    const apiKeys = Object.values(dbInstance.apiKeys)
+      .filter((k) => k.userId === id)
+      .map((k) => ({ id: k.id, name: k.name, keyPrefix: k.keyPrefix, createdAt: k.createdAt }));
+    const feedbacks = Object.values(dbInstance.feedbacks || {}).filter((fb) => fb.userId === id);
+
+    return {
+      exportedAt: new Date().toISOString(),
+      rgpdCompliance: 'Règlement Général sur la Protection des Données (UE 2016/679) - Article 20 Portabilité',
+      user: {
+        id: user.id,
+        email: user.email,
+        companyName: user.companyName,
+        siren: user.siren,
+        plan: user.plan,
+        auditsCount: user.auditsCount,
+        createdAt: user.createdAt,
+      },
+      savedInvoices: invoices,
+      apiKeys,
+      feedbacks,
+    };
   },
 };

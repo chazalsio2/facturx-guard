@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import CookieBanner from '@/components/CookieBanner';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://facturx-guard.vercel.app'),
@@ -71,6 +72,7 @@ export default function RootLayout({
       </head>
       <body className="bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
         {children}
+        <CookieBanner />
       </body>
     </html>
   );
