@@ -5,6 +5,7 @@ import { extractXmlFromPdf, parseFacturXXml } from '@/lib/facturx/parser';
 import { validateInvoice } from '@/lib/facturx/validator';
 import { repairInvoiceData, generateFacturXXml } from '@/lib/facturx/repair';
 import { db } from '@/lib/auth/db';
+import crypto from 'crypto';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,79 +30,98 @@ export async function POST(req: NextRequest) {
     let totalErrors = 0;
 
     for (const file of files) {
-      const buffer = Buffer.from(await file.arrayBuffer());
-      const headerCheck = validateFileHeader(buffer);
+      try {
+        const buffer = Buffer.from(await file.arrayBuffer());
+        const headerCheck = validateFileHeader(buffer);
 
-      if (!headerCheck.valid || !headerCheck.type) {
-        results.push({
-          fileName: file.name,
-          isValid: false,
-          error: headerCheck.error || 'Format non reconnu.',
-          score: 0,
-        });
-        continue;
-      }
-
-      let xmlContent = '';
-      if (headerCheck.type === 'PDF') {
-        const extracted = await extractXmlFromPdf(buffer);
-        if (!extracted) {
+        if (!headerCheck.valid || !headerCheck.type) {
           results.push({
             fileName: file.name,
             isValid: false,
-            error: 'Pas de Factur-X XML trouvé dans ce PDF hybride.',
+            error: headerCheck.error || 'Format non reconnu.',
             score: 0,
+            complianceLevel: 'NON_CONFORME',
+            repairsCount: 0,
           });
           continue;
         }
-        xmlContent = extracted.xml;
-      } else {
-        xmlContent = buffer.toString('utf-8');
+
+        let xmlContent = '';
+        if (headerCheck.type === 'PDF') {
+          const extracted = await extractXmlFromPdf(buffer);
+          if (!extracted) {
+            results.push({
+              fileName: file.name,
+              isValid: false,
+              error: 'Pas de Factur-X XML trouvé dans ce PDF hybride.',
+              score: 0,
+              complianceLevel: 'NON_CONFORME',
+              repairsCount: 0,
+            });
+            continue;
+          }
+          xmlContent = extracted.xml;
+        } else {
+          xmlContent = buffer.toString('utf-8');
+        }
+
+        const invoiceData = parseFacturXXml(xmlContent);
+        const report = validateInvoice(invoiceData, file.name, headerCheck.type === 'PDF' ? 'PDF_A3' : 'XML');
+
+        let repairedXml = null;
+        let repairsCount = 0;
+
+        if (autoFix && report.stats.autoFixableCount > 0) {
+          try {
+            const { repaired, repairsApplied } = repairInvoiceData(invoiceData);
+            repairedXml = generateFacturXXml(repaired);
+            repairsCount = repairsApplied.length;
+          } catch (repairErr) {
+            // keep original
+          }
+        }
+
+        db.logAudit({
+          id: crypto.randomUUID(),
+          userId: user.id,
+          fileName: file.name,
+          fileType: headerCheck.type,
+          isValid: report.isValid,
+          score: report.score,
+          complianceLevel: report.complianceLevel,
+          createdAt: new Date().toISOString(),
+        });
+
+        totalScore += report.score;
+        totalErrors += report.stats.errorsCount;
+
+        results.push({
+          fileName: file.name,
+          isValid: report.isValid,
+          score: report.score,
+          complianceLevel: report.complianceLevel,
+          errorsCount: report.stats.errorsCount,
+          warningsCount: report.stats.warningsCount,
+          autoFixableCount: report.stats.autoFixableCount,
+          issues: report.issues,
+          repairedXml,
+          repairsCount,
+        });
+
+        db.incrementAuditCount(user.id);
+      } catch (fileErr: any) {
+        results.push({
+          fileName: file.name,
+          isValid: false,
+          error: fileErr.message || 'Erreur lors du traitement de ce document.',
+          score: 0,
+          complianceLevel: 'NON_CONFORME',
+          repairsCount: 0,
+        });
       }
-
-      const invoiceData = parseFacturXXml(xmlContent);
-      const report = validateInvoice(invoiceData, file.name, headerCheck.type === 'PDF' ? 'PDF_A3' : 'XML');
-
-      let repairedXml = null;
-      let repairsCount = 0;
-
-      if (autoFix && report.stats.autoFixableCount > 0) {
-        const { repaired, repairsApplied } = repairInvoiceData(invoiceData);
-        repairedXml = generateFacturXXml(repaired);
-        repairsCount = repairsApplied.length;
-      }
-
-      db.logAudit({
-        id: crypto.randomUUID(),
-        userId: user.id,
-        fileName: file.name,
-        fileType: headerCheck.type,
-        isValid: report.isValid,
-        score: report.score,
-        complianceLevel: report.complianceLevel,
-        createdAt: new Date().toISOString(),
-      });
-
-      totalScore += report.score;
-      totalErrors += report.stats.errorsCount;
-
-      results.push({
-        fileName: file.name,
-        isValid: report.isValid,
-        score: report.score,
-        complianceLevel: report.complianceLevel,
-        errorsCount: report.stats.errorsCount,
-        warningsCount: report.stats.warningsCount,
-        autoFixableCount: report.stats.autoFixableCount,
-        issues: report.issues,
-        repairedXml,
-        repairsCount,
-      });
-
-      db.incrementAuditCount(user.id);
     }
 
-    const averageScore = Math.round(totalScore / files.length);
+    const averageScore = files.length > 0 ? Math.round(totalScore / files.length) : 0;
 
     return NextResponse.json({
       success: true,
